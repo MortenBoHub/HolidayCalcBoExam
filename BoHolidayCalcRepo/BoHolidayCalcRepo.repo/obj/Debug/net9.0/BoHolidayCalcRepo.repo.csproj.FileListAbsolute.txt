@@ -1,0 +1,11 @@
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\bin\Debug\net9.0\BoHolidayCalcRepo.repo.deps.json
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\bin\Debug\net9.0\BoHolidayCalcRepo.repo.dll
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\bin\Debug\net9.0\BoHolidayCalcRepo.repo.pdb
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.AssemblyInfoInputs.cache
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.AssemblyInfo.cs
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.csproj.CoreCompileInputs.cache
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.dll
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\refint\BoHolidayCalcRepo.repo.dll
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\BoHolidayCalcRepo.repo.pdb
+C:\Users\bruger\Desktop\3 Semester Eksamen\HolidayCalcBoExam\BoHolidayCalcRepo\BoHolidayCalcRepo.repo\obj\Debug\net9.0\ref\BoHolidayCalcRepo.repo.dll

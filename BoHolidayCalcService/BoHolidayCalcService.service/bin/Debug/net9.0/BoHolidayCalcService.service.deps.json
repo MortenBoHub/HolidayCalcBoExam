@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v9.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v9.0": {
+      "BoHolidayCalcService.service/1.0.0": {
+        "dependencies": {
+          "BoHolidayCalcRepo.repo": "1.0.0"
+        },
+        "runtime": {
+          "BoHolidayCalcService.service.dll": {}
+        }
+      },
+      "BoHolidayCalcRepo.repo/1.0.0": {
+        "runtime": {
+          "BoHolidayCalcRepo.repo.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "BoHolidayCalcService.service/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "BoHolidayCalcRepo.repo/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
