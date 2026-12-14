@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HolidayAccount } from '../api/api'
 import { holidayCalcApi } from '../api/client'
-import { useAuth } from '../auth/useAuth'
-import { ROLE_EMPLOYEE } from '../auth/roles'
+import { AppHeader } from '../components/AppHeader'
 import { BalanceCard } from '../components/BalanceCard'
 import { RequestForm } from '../components/RequestForm'
 import { RequestList } from '../components/RequestList'
@@ -21,21 +20,7 @@ function sumHours(
     .reduce((total, lot) => total + lot.remainingHours, 0)
 }
 
-function roleLabel(role: string): string {
-  switch (role) {
-    case ROLE_EMPLOYEE:
-      return 'Medarbejder'
-    case 'Accountant':
-      return 'Økonomi'
-    case 'SystemOwner':
-      return 'Ledelse'
-    default:
-      return role
-  }
-}
-
 export function DashboardPage({ manager }: { manager: boolean }) {
-  const { user, logout } = useAuth()
   const [balance, setBalance] = useState<BalanceDto | null>(null)
   const [requests, setRequests] = useState<HolidayRequestDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -103,22 +88,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
 
   return (
     <div className="app-skall">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mærke">Bo</span>
-          <div>
-            <p className="brand-navn">BoHolidayCalc</p>
-            <p className="brand-under">Ferie med overblik</p>
-          </div>
-        </div>
-        <nav className="topnav">
-          <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
-          <span className="topnav-bruger">{user?.displayName}</span>
-          <button type="button" className="knap knap-secondary" onClick={logout}>
-            Log ud
-          </button>
-        </nav>
-      </header>
+      <AppHeader />
 
       <main className="indhold">
         <div className="sidehoved">
