@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useState } from 'react'
+import { HolidayAccount } from '../api/api'
+import { holidayCalcApi } from '../api/client'
+import { useAuth } from '../auth/useAuth'
+import { ROLE_EMPLOYEE } from '../auth/roles'
+import { BalanceCard } from '../components/BalanceCard'
+import { RequestForm } from '../components/RequestForm'
+import { RequestList } from '../components/RequestList'
+import type { BalanceDto, HolidayRequestDto } from '../types'
+
+function sumHours(
+  balance: BalanceDto | null,
+  account: HolidayAccount,
+): number {
+  if (!balance) {
+    return 0
+  }
+
+  return balance.lots
+    .filter((lot) => lot.account === account)
+    .reduce((total, lot) => total + lot.remainingHours, 0)
+}
+
+function roleLabel(role: string): string {
+  switch (role) {
+    case ROLE_EMPLOYEE:
+      return 'Medarbejder'
+    case 'Accountant':
+      return 'Økonomi'
+    case 'SystemOwner':
+      return 'Ledelse'
+    default:
+      return role
+  }
+}
+
+export function DashboardPage({ manager }: { manager: boolean }) {
+  const { user, logout } = useAuth()
+  const [balance, setBalance] = useState<BalanceDto | null>(null)
+  const [requests, setRequests] = useState<HolidayRequestDto[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [decisionBusy, setDecisionBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const [currentBalance, currentRequests] = await Promise.all([
+        holidayCalcApi.balance(),
+        holidayCalcApi.requests(),
+      ])
+      setBalance(currentBalance)
+      setRequests(currentRequests)
+      setError('')
+    } catch (loadError: unknown) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'Oversigten kunne ikke indlæses.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
+
+  async function handleDecide(id: string, approve: boolean) {
+    setDecisionBusy(true)
+    setError('')
+
+    try {
+      const note = approve
+        ? 'Godkendt i BoHolidayCalc'
+        : 'Afvist i BoHolidayCalc'
+      if (approve) {
+        await holidayCalcApi.approve(id, { note })
+      } else {
+        await holidayCalcApi.reject(id, { note })
+      }
+      await load()
+    } catch (decisionError: unknown) {
+      setError(
+        decisionError instanceof Error
+          ? decisionError.message
+          : 'Beslutningen kunne ikke gemmes.',
+      )
+    } finally {
+      setDecisionBusy(false)
+    }
+  }
+
+  if (loading) {
+    return <div className="besked">Indlæser oversigt…</div>
+  }
+
+  const weeksHours = sumHours(balance, HolidayAccount.Weeks1To5)
+  const week6Hours = sumHours(balance, HolidayAccount.Week6)
+
+  return (
+    <div className="app-skall">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mærke">Bo</span>
+          <div>
+            <p className="brand-navn">BoHolidayCalc</p>
+            <p className="brand-under">Ferie med overblik</p>
+          </div>
+        </div>
+        <nav className="topnav">
+          <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
+          <span className="topnav-bruger">{user?.displayName}</span>
+          <button type="button" className="knap knap-secondary" onClick={logout}>
+            Log ud
+          </button>
+        </nav>
+      </header>
+
+      <main className="indhold">
+        <div className="sidehoved">
+          <div>
+            <p className="overline">Business Esbjerg</p>
+            <h1>{manager ? 'Ferieoverblik' : 'Min ferie'}</h1>
+            <p className="undertekst">
+              {manager
+                ? 'Se saldi og træf beslutning om indsendte ansøgninger.'
+                : 'Se din saldo, send ansøgninger og følg deres status.'}
+            </p>
+          </div>
+        </div>
+
+        {error && <p className="fejl">{error}</p>}
+
+        <section className="saldo-sektion">
+          <div className="sektion-header">
+            <h2>Feriesaldo</h2>
+            <p>Aktuelle timer fordelt på de to feriekonti.</p>
+          </div>
+          <div className="saldo-kort">
+            <BalanceCard
+              title="Uger 1–5"
+              hours={weeksHours}
+              subtitle="Optjenes 1. september – 31. august"
+              tone="blue"
+            />
+            <BalanceCard
+              title="6. ferieuge"
+              hours={week6Hours}
+              subtitle="Optjenes i kalenderåret"
+              tone="green"
+            />
+          </div>
+        </section>
+
+        <div className="dashboard-grid">
+          {!manager && <RequestForm onSubmitted={() => void load()} />}
+
+          <section className="panel ansogninger">
+            <div className="panel-header">
+              <div>
+                <h2>Ferieansøgninger</h2>
+                <p className="panel-beskrivelse">
+                  {manager
+                    ? 'Afventende ansøgninger kan godkendes eller afvises.'
+                    : 'Dine indsendte ansøgninger og deres status.'}
+                </p>
+              </div>
+            </div>
+            <RequestList
+              requests={requests}
+              manager={manager}
+              onDecide={(id, approve) => void handleDecide(id, approve)}
+            />
+            {decisionBusy && <p className="spinner-tekst">Gemmer beslutning…</p>}
+          </section>
+        </div>
+      </main>
+    </div>
+  )
+}
