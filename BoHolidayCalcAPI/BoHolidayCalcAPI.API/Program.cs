@@ -4,6 +4,7 @@ using BoHolidayCalcAPI.API.Endpoints;
 using BoHolidayCalcRepo.repo.Migrations;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Auth;
+using BoHolidayCalcService.service.Calendar;
 using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Org;
@@ -54,6 +55,11 @@ builder.Services.AddSingleton<IRequestService>(sp => new RequestService(
     sp.GetRequiredService<IHolidayLedgerRepository>(),
     sp.GetRequiredService<IClock>()));
 
+builder.Services.AddSingleton<ICalendarService>(sp => new CalendarService(
+    sp.GetRequiredService<IHolidayLedgerRepository>(),
+    sp.GetRequiredService<IOrgService>(),
+    sp.GetRequiredService<IClock>()));
+
 builder.Services.AddHolidayCalcAuth(builder.Configuration);
 
 builder.Services.AddHealthChecks()
@@ -97,6 +103,7 @@ app.UseHttpsRedirection();
 app.MapAuthEndpoints();
 app.MapOrgEndpoints();
 app.MapRequestEndpoints();
+app.MapCalendarEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();

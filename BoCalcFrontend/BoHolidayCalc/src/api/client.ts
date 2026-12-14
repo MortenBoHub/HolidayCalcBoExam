@@ -8,6 +8,8 @@ import type {
 } from './api'
 import type {
   BalanceDto,
+  CalendarDto,
+  CalendarMode,
   HolidayRequestDto,
   LedgerEntryDto,
   LoginResponse,
@@ -85,6 +87,8 @@ export const holidayCalcApi = {
   balance: () => call<BalanceDto>(api.balance.getOwnBalance()),
   requests: () => call<HolidayRequestDto[]>(api.requests.getOwnHolidayRequests()),
   ledger: () => call<LedgerEntryDto[]>(api.ledger.getOwnLedger()),
+  calendar: (year: number, mode: CalendarMode) =>
+    call<CalendarDto>(api.calendar.getCalendar({ year, mode })),
   preview: (data: PreviewRequestDto) =>
     call<RequestPreviewDto>(api.requests.previewOwnHolidayRequest(data)),
   submit: (data: SubmitRequestDto) =>

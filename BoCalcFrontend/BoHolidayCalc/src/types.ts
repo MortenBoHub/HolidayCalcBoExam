@@ -63,3 +63,51 @@ export interface LedgerEntryDto {
   occurredOn: string
   createdAt: string
 }
+
+export type CalendarMode = 'HolidayYear' | 'CalendarYear'
+
+export interface CalendarPeriodDto {
+  year: number
+  mode: CalendarMode
+  from: string
+  to: string
+  label: string
+}
+
+export interface CalendarEmployeeDto {
+  id: string
+  firstName: string
+  lastName: string
+  orgEmail: string
+  departmentId: string
+}
+
+export interface CalendarDepartmentDto {
+  id: string
+  name: string
+  employees: CalendarEmployeeDto[]
+}
+
+export interface CalendarEntryDto {
+  requestId: string
+  employeeId: string
+  departmentId: string
+  account: HolidayAccount
+  from: string
+  to: string
+  status: string
+}
+
+export interface CalendarDayDto {
+  date: string
+  type: string
+  label: string | null
+}
+
+export interface CalendarDto {
+  period: CalendarPeriodDto
+  departments: CalendarDepartmentDto[]
+  approved: CalendarEntryDto[]
+  pending: CalendarEntryDto[]
+  days: CalendarDayDto[]
+}

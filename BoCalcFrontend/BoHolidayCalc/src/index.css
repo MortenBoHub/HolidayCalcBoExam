@@ -553,6 +553,273 @@ p {
   text-align: center;
 }
 
+/* Team calendar */
+
+.topnav-link {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.topnav-link:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.kalender-valg,
+.kalender-maaned-valg {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+
+.kalender-valg label,
+.kalender-maaned-valg label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.kalender-valg input,
+.kalender-valg select,
+.kalender-maaned-valg select {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+}
+
+.kalender-valg input:focus,
+.kalender-valg select:focus,
+.kalender-maaned-valg select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
+
+.kalender-valg input {
+  width: 110px;
+}
+
+.kalender-maaned-valg {
+  margin: 24px 0 18px;
+}
+
+.kalender-periode {
+  margin-bottom: 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.kalender-aar,
+.kalender-maaned {
+  margin-bottom: 24px;
+}
+
+.kalender-aar-scroll {
+  overflow-x: auto;
+}
+
+.kalender-aar-grid {
+  min-width: 900px;
+}
+
+.kalender-aar-header,
+.kalender-aar-række {
+  display: grid;
+  grid-template-columns: 190px repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+
+.kalender-aar-header {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.kalender-aar-header span:first-child {
+  text-align: left;
+}
+
+.kalender-afdeling {
+  margin-top: 16px;
+}
+
+.kalender-afdeling-navn {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.kalender-aar-række {
+  padding: 3px 0;
+}
+
+.kalender-navn {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kalender-aar-maaned {
+  display: grid;
+  grid-template-columns: repeat(31, minmax(0, 1fr));
+  gap: 1px;
+}
+
+.kalender-celle {
+  height: 15px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-muted);
+}
+
+.kalender-celle-ferie {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.kalender-celle-afventer {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+
+.kalender-celle-lukket {
+  background: #eef1f6;
+}
+
+.kalender-celle-udenfor {
+  opacity: 0.25;
+}
+
+.kalender-forklaring {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.kalender-forklaring span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kalender-farve {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.kalender-farve-ferie {
+  background: var(--green);
+}
+
+.kalender-farve-afventer {
+  background: var(--amber);
+}
+
+.kalender-farve-lukket {
+  background: #eef1f6;
+  border: 1px solid var(--border);
+}
+
+.kalender-ugedage,
+.kalender-maaned-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kalender-ugedage {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.kalender-maaned-dag {
+  min-height: 76px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-size: 13px;
+}
+
+.kalender-maaned-dag.har-ferie {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.kalender-maaned-dag.har-afventer {
+  border-color: var(--amber);
+}
+
+.kalender-maaned-dag.ikke-arbejdsdag {
+  color: var(--text-muted);
+  background: #f1f4f9;
+}
+
+.kalender-maaned-dag.tom {
+  border-color: transparent;
+  background: transparent;
+}
+
+.kalender-maaned-dag-tekst {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.kalender-afventer-liste {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kalender-afventer-liste li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--amber-soft);
+  border-radius: 10px;
+  background: var(--amber-soft);
+  font-size: 13px;
+}
+
+.kalender-afventer-liste span {
+  color: var(--amber);
+}
+
 @media (max-width: 900px) {
   .dashboard-grid,
   .saldo-kort {
@@ -565,6 +832,19 @@ p {
 
   .indhold {
     padding: 28px 18px 48px;
+  }
+
+  .sidehoved {
+    flex-direction: column;
+  }
+
+  .kalender-valg {
+    width: 100%;
+  }
+
+  .kalender-aar-header,
+  .kalender-aar-række {
+    grid-template-columns: 150px repeat(12, minmax(48px, 1fr));
   }
 }
 
@@ -589,5 +869,28 @@ p {
 
   .an-soegning-tal {
     text-align: left;
+  }
+
+  .kalender-valg {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .kalender-maaned-grid,
+  .kalender-ugedage {
+    gap: 3px;
+  }
+
+  .kalender-maaned-dag {
+    min-height: 60px;
+    padding: 5px;
+  }
+
+  .kalender-maaned-dag-tekst {
+    font-size: 9px;
+  }
+
+  .kalender-afventer-liste li {
+    flex-direction: column;
   }
 }

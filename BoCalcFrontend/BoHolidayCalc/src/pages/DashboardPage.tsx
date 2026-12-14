@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { HolidayAccount } from '../api/api'
 import { holidayCalcApi } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -112,6 +113,9 @@ export function DashboardPage({ manager }: { manager: boolean }) {
           </div>
         </div>
         <nav className="topnav">
+          <Link className="topnav-link" to="/kalender">
+            Kalender
+          </Link>
           <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
           <span className="topnav-bruger">{user?.displayName}</span>
           <button type="button" className="knap knap-secondary" onClick={logout}>
