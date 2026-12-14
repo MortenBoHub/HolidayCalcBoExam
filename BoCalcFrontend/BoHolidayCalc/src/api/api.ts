@@ -639,4 +639,27 @@ export class HolidayCalcApi<
         ...params,
       }),
   };
+  calendar = {
+    /**
+     * No description
+     *
+     * @tags BoHolidayCalcAPI.API
+     * @name GetCalendar
+     * @request GET:/calendar
+     */
+    getCalendar: (
+      query?: {
+        /** @format int32 */
+        year?: number;
+        mode?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/calendar`,
+        method: "GET",
+        query: query,
+        ...params,
+      }),
+  };
 }

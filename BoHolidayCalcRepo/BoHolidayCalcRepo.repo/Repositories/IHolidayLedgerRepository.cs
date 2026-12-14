@@ -5,6 +5,7 @@ namespace BoHolidayCalcRepo.repo.Repositories;
 public interface IHolidayLedgerRepository
 {
     Task<List<HolidayRequestEntity>> GetByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
+    Task<List<HolidayRequestEntity>> GetRequestsInRangeAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
     Task<HolidayRequestEntity?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<List<LedgerEntryEntity>> GetLedgerByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
     Task<List<LedgerEntryEntity>> GetLedgerByRequestAsync(Guid requestId, CancellationToken ct = default);

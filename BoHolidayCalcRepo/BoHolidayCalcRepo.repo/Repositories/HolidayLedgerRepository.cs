@@ -23,6 +23,19 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<HolidayRequestEntity>> GetRequestsInRangeAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<HolidayRequestEntity>()
+            .Where(r => r.StartDate <= to && r.EndDate >= from)
+            .OrderBy(r => r.StartDate)
+            .ThenBy(r => r.EmployeeId)
+            .ToListAsync(ct);
+    }
+
     public async Task<HolidayRequestEntity?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = new HolidayCalcDataConnection(_connectionString);

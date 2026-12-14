@@ -26,6 +26,14 @@ export function AppHeader() {
         >
           {manager ? 'Overblik' : 'Min ferie'}
         </NavLink>
+        <NavLink
+          to="/kalender"
+          className={({ isActive }) =>
+            isActive ? 'topnav-link topnav-link-aktiv' : 'topnav-link'
+          }
+        >
+          Kalender
+        </NavLink>
         {manager && (
           <NavLink
             to="/indbakke"
