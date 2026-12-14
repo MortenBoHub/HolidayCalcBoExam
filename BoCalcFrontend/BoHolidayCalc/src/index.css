@@ -555,22 +555,6 @@ p {
 
 /* Team calendar */
 
-.topnav-link {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.topnav-link:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
 .kalender-valg,
 .kalender-maaned-valg {
   display: flex;
@@ -892,5 +876,205 @@ p {
 
   .kalender-afventer-liste li {
     flex-direction: column;
+  }
+}
+
+/* Accountant inbox */
+
+.topnav-link {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.topnav-link:hover,
+.topnav-link-aktiv {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.inbox-panel {
+  margin-bottom: 24px;
+}
+
+.inbox-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.inbox-emne {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.inbox-emne-hoved {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.inbox-emne-medarbejder {
+  font-weight: 700;
+}
+
+.inbox-emne-detaljer,
+.inbox-emne-periode {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.inbox-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.medarbejder-liste {
+  display: grid;
+  gap: 8px;
+}
+
+.medarbejder-valg {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  text-align: left;
+}
+
+.medarbejder-valg-aktiv {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.medarbejder-navn {
+  font-weight: 700;
+}
+
+.medarbejder-email {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.medarbejder-inaktiv {
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saldo-kort-kompakt .balance-card {
+  padding: 20px;
+}
+
+.saldo-kort-kompakt .balance-card-value {
+  font-size: 32px;
+}
+
+.detalj-sektion {
+  margin-top: 24px;
+}
+
+.detalj-sektion h3 {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.ledger-tabel {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.ledger-tabel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ledger-tabel th,
+.ledger-tabel td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ledger-tabel th {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ledger-tabel th:last-child,
+.ledger-tabel td:last-child {
+  border-bottom: 0;
+}
+
+.ledger-tabel .tal {
+  text-align: right;
+}
+
+.ledger-type {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ledger-type-accrual {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ledger-type-reservation {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.ledger-type-reservationrelease {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.ledger-type-usage {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+@media (max-width: 1050px) {
+  .inbox-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .medarbejder-liste {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .inbox-emne-hoved {
+    grid-template-columns: 1fr;
+  }
+
+  .inbox-emne-hoved .an-soegning-tal {
+    text-align: left;
+  }
+
+  .topnav-link {
+    padding: 6px 8px;
+    font-size: 13px;
   }
 }

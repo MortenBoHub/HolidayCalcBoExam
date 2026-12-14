@@ -5,6 +5,24 @@ export interface LoginResponse {
   user: UserDto
 }
 
+export interface DepartmentDto {
+  id: string
+  name: string
+  isActive: boolean
+}
+
+export interface EmployeeDto {
+  id: string
+  firstName: string
+  lastName: string
+  orgEmail: string
+  departmentId: string
+  employmentType: string
+  employmentStart: string
+  employmentEnd: string | null
+  isActive: boolean
+}
+
 export interface UserDto {
   id: string
   email: string
@@ -110,4 +128,9 @@ export interface CalendarDto {
   approved: CalendarEntryDto[]
   pending: CalendarEntryDto[]
   days: CalendarDayDto[]
+}
+
+export interface InboxRequestDto extends HolidayRequestDto {
+  employeeName: string
+  departmentName: string
 }

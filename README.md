@@ -4,7 +4,7 @@ Holiday time-balance system for the 3rd-semester exam (Business Esbjerg case). T
 
 ## Status
 
-In progress (Sprint 1). Walking skeleton complete: auth, organization data, pure holiday engine, request/ledger flow, and React client happy path.
+In progress (Sprint 1). Walking skeleton complete: auth, organization data, pure holiday engine, request/ledger flow, React client happy path, and accountant inbox with employee ledger view.
 
 ## Stack
 

@@ -46,3 +46,41 @@ export function statusLabel(status: string): string {
 export function statusClass(status: string): string {
   return `status status-${status.toLowerCase()}`
 }
+
+export function entryTypeLabel(entryType: string): string {
+  switch (entryType) {
+    case 'Accrual':
+      return 'Optjening'
+    case 'Reservation':
+      return 'Reserveret'
+    case 'ReservationRelease':
+      return 'Reservation frigivet'
+    case 'Usage':
+      return 'Forbrug'
+    default:
+      return entryType
+  }
+}
+
+export function entryTypeClass(entryType: string): string {
+  return `ledger-type ledger-type-${entryType.toLowerCase()}`
+}
+
+export function roleLabel(role: string): string {
+  switch (role) {
+    case 'Employee':
+      return 'Medarbejder'
+    case 'Accountant':
+      return 'Økonomi'
+    case 'SystemOwner':
+      return 'Ledelse'
+    default:
+      return role
+  }
+}
+
+export function employeeName(
+  employee: { firstName: string; lastName: string } | undefined,
+): string {
+  return employee ? `${employee.firstName} ${employee.lastName}` : 'Ukendt'
+}

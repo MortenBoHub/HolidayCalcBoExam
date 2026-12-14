@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { holidayCalcApi } from '../api/client'
-import { homeForRole, ROLE_EMPLOYEE } from '../auth/roles'
-import { useAuth } from '../auth/useAuth'
+import { AppHeader } from '../components/AppHeader'
 import type {
   CalendarDayDto,
   CalendarDto,
@@ -126,19 +124,6 @@ function dayTypeLabel(key: string, days: DayMap): string {
 
   const weekday = parseIsoDate(key).getDay()
   return weekday === 0 || weekday === 6 ? 'Weekend' : 'Arbejdsdag'
-}
-
-function roleLabel(role: string): string {
-  switch (role) {
-    case ROLE_EMPLOYEE:
-      return 'Medarbejder'
-    case 'Accountant':
-      return 'Økonomi'
-    case 'SystemOwner':
-      return 'Ledelse'
-    default:
-      return role
-  }
 }
 
 function YearOverview({
@@ -359,7 +344,6 @@ function MonthGrid({
 }
 
 export function CalendarPage() {
-  const { user, logout } = useAuth()
   const currentYear = new Date().getFullYear()
   const [mode, setMode] = useState<CalendarMode>('HolidayYear')
   const [year, setYear] = useState(currentYear)
@@ -437,25 +421,7 @@ export function CalendarPage() {
 
   return (
     <div className="app-skall">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mærke">Bo</span>
-          <div>
-            <p className="brand-navn">BoHolidayCalc</p>
-            <p className="brand-under">Ferie med overblik</p>
-          </div>
-        </div>
-        <nav className="topnav">
-          <Link className="topnav-link" to={homeForRole(user?.role ?? '')}>
-            Oversigt
-          </Link>
-          <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
-          <span className="topnav-bruger">{user?.displayName}</span>
-          <button type="button" className="knap knap-secondary" onClick={logout}>
-            Log ud
-          </button>
-        </nav>
-      </header>
+      <AppHeader />
 
       <main className="indhold">
         <div className="sidehoved">

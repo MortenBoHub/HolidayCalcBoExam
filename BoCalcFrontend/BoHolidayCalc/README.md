@@ -52,8 +52,8 @@ HTTP errors into application errors.
 ## Structure
 
 - `src/auth/` — auth context, role guards, and role constants.
-- `src/components/` — balance cards, request form, and request list.
-- `src/pages/` — login page, dashboard, and team calendar.
+- `src/components/` — app header, balance cards, request form, request list, and ledger table.
+- `src/pages/` — login page, dashboard, accountant inbox, and team calendar.
 - `src/types.ts` — client-side DTOs.
 - `src/utils/format.ts` — Danish formatting helpers.
 
@@ -61,9 +61,10 @@ HTTP errors into application errors.
 
 | Route | Roles | Purpose |
 |---|---|---|
-| `/login` | all | Danish login page with demo logins. |
-| `/min-ferie` | Employee | Own balance, requests, and ledger. |
-| `/overblik` | Accountant, SystemOwner | Requests awaiting decision. |
+| `/login` | Public | Login with demo-login shortcuts. |
+| `/min-ferie` | Employee | Balance, request form, and own requests. |
+| `/overblik` | Accountant, Owner | Own balance and request overview. |
+| `/indbakke` | Accountant, Owner | Pending requests across employees, employee selection, balance, requests, and ledger. Approval and rejection from the UI. |
 | `/kalender` | all signed-in roles | Team calendar year overview and month grid. |
 
 The team calendar shows approved holiday for everyone. Pending requests are returned
