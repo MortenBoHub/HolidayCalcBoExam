@@ -1,0 +1,670 @@
+using BoHolidayCalcRepo.repo.Entities;
+using BoHolidayCalcRepo.repo.Repositories;
+using BoHolidayCalcService.service.Common;
+using BoHolidayCalcService.service.Engine;
+using EngineLot = BoHolidayCalcService.service.Engine.HolidayLot;
+using LotEntity = BoHolidayCalcRepo.repo.Entities.HolidayLotEntity;
+
+namespace BoHolidayCalcService.service.Requests;
+
+public interface IRequestService
+{
+    Task<Guid> GetEmployeeIdForUserAsync(Guid userId, CancellationToken ct = default);
+    Task<Guid> GetEmployeeIdForEmailAsync(string email, CancellationToken ct = default);
+    Task<RequestPreviewDto> PreviewAsync(Guid employeeId, PreviewRequestDto request, CancellationToken ct = default);
+    Task<HolidayRequestDto> SubmitAsync(Guid employeeId, Guid submittedByUserId, SubmitRequestDto request, CancellationToken ct = default);
+    Task<HolidayRequestDto> ApproveAsync(Guid requestId, Guid decidedByUserId, string? note, CancellationToken ct = default);
+    Task<HolidayRequestDto> RejectAsync(Guid requestId, Guid decidedByUserId, string? note, CancellationToken ct = default);
+    Task<List<HolidayRequestDto>> GetRequestsAsync(Guid employeeId, CancellationToken ct = default);
+    Task<BalanceDto> GetBalanceAsync(Guid employeeId, CancellationToken ct = default);
+    Task<List<LedgerEntryDto>> GetLedgerAsync(Guid employeeId, CancellationToken ct = default);
+}
+
+public sealed class RequestService : IRequestService
+{
+    private const decimal DefaultHoursPerWorkingDay = 7.4m;
+    private const string RuleSetVersion = "v1";
+
+    private readonly IEmployeeRepository _employees;
+    private readonly IUserRepository _users;
+    private readonly IWorkScheduleRepository _schedules;
+    private readonly IHolidayLedgerRepository _ledger;
+    private readonly IClock _clock;
+
+    public RequestService(
+        IEmployeeRepository employees,
+        IUserRepository users,
+        IWorkScheduleRepository schedules,
+        IHolidayLedgerRepository ledger,
+        IClock clock)
+    {
+        _employees = employees;
+        _users = users;
+        _schedules = schedules;
+        _ledger = ledger;
+        _clock = clock;
+    }
+
+    public async Task<Guid> GetEmployeeIdForUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _users.GetByIdAsync(userId, ct);
+        if (user?.EmployeeId is null)
+        {
+            throw new AppErrorException(403, "Current user is not linked to an employee.");
+        }
+
+        return user.EmployeeId.Value;
+    }
+
+    public async Task<Guid> GetEmployeeIdForEmailAsync(string email, CancellationToken ct = default)
+    {
+        var user = await _users.GetByEmailAsync(email, ct);
+        if (user?.EmployeeId is null)
+        {
+            throw new AppErrorException(403, "Current user is not linked to an employee.");
+        }
+
+        return user.EmployeeId.Value;
+    }
+
+    public async Task<RequestPreviewDto> PreviewAsync(
+        Guid employeeId,
+        PreviewRequestDto request,
+        CancellationToken ct = default)
+    {
+        var evaluation = await EvaluateAsync(employeeId, request.Account, request.From, request.To, ct);
+        return new RequestPreviewDto(
+            evaluation.Cost.TotalHours,
+            evaluation.Cost.WorkingDayCount,
+            evaluation.WorkingDates,
+            evaluation.BalanceBefore,
+            evaluation.BalanceAfter,
+            evaluation.ProjectedAtAug31,
+            evaluation.Violations);
+    }
+
+    public async Task<HolidayRequestDto> SubmitAsync(
+        Guid employeeId,
+        Guid submittedByUserId,
+        SubmitRequestDto request,
+        CancellationToken ct = default)
+    {
+        var evaluation = await EvaluateAsync(employeeId, request.Account, request.From, request.To, ct);
+        if (evaluation.Violations.Count > 0)
+        {
+            throw new AppErrorException(400, string.Join(" ", evaluation.Violations));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var entity = new HolidayRequestEntity
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = employeeId,
+            Account = AccountCode(request.Account),
+            StartDate = request.From,
+            EndDate = request.To,
+            CostHours = evaluation.Cost.TotalHours,
+            Status = RequestStatuses.Pending,
+            SubmittedBy = submittedByUserId,
+            IsSelfApproval = false,
+            RuleSetVersion = RuleSetVersion,
+            CreatedAt = now,
+            Version = 0
+        };
+
+        var entries = new List<LedgerEntryEntity>();
+        var updates = new List<LotUpdate>();
+
+        foreach (var allocation in evaluation.Consumption.Allocations)
+        {
+            var lot = evaluation.AccountLotEntities.Single(l => l.Id == allocation.LotId);
+            entries.Add(CreateLedgerEntry(
+                employeeId,
+                entity.Id,
+                allocation.LotId,
+                request.Account,
+                LedgerEntryTypes.Reservation,
+                -allocation.Hours,
+                request.From,
+                submittedByUserId,
+                now));
+            updates.Add(new LotUpdate(lot.Id, lot.Version, EngineMath.Round4(lot.RemainingHours - allocation.Hours)));
+        }
+
+        if (evaluation.Consumption.UnallocatedHours > 0 && request.Account == HolidayAccount.Weeks1To5)
+        {
+            var debtTarget = evaluation.AccountLotEntities.FirstOrDefault(l => updates.Any(u => u.LotId == l.Id))
+                             ?? evaluation.AccountLotEntities.FirstOrDefault();
+            if (debtTarget is not null)
+            {
+                var existing = updates.FirstOrDefault(u => u.LotId == debtTarget.Id);
+                var newRemaining = (existing?.NewRemainingHours ?? debtTarget.RemainingHours)
+                                   - evaluation.Consumption.UnallocatedHours;
+                if (existing is null)
+                {
+                    updates.Add(new LotUpdate(debtTarget.Id, debtTarget.Version, EngineMath.Round4(newRemaining)));
+                }
+                else
+                {
+                    updates[updates.IndexOf(existing)] = existing with { NewRemainingHours = EngineMath.Round4(newRemaining) };
+                }
+
+                entries.Add(CreateLedgerEntry(
+                    employeeId,
+                    entity.Id,
+                    debtTarget.Id,
+                    request.Account,
+                    LedgerEntryTypes.Reservation,
+                    -evaluation.Consumption.UnallocatedHours,
+                    request.From,
+                    submittedByUserId,
+                    now));
+            }
+        }
+
+        try
+        {
+            await _ledger.SubmitAsync(entity, entries, updates, ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new AppErrorException(409, ex.Message);
+        }
+
+        return ToDto(entity);
+    }
+
+    public async Task<HolidayRequestDto> ApproveAsync(
+        Guid requestId,
+        Guid decidedByUserId,
+        string? note,
+        CancellationToken ct = default)
+    {
+        return await DecideAsync(requestId, decidedByUserId, RequestStatuses.Approved, note, ct);
+    }
+
+    public async Task<HolidayRequestDto> RejectAsync(
+        Guid requestId,
+        Guid decidedByUserId,
+        string? note,
+        CancellationToken ct = default)
+    {
+        return await DecideAsync(requestId, decidedByUserId, RequestStatuses.Rejected, note, ct);
+    }
+
+    public async Task<List<HolidayRequestDto>> GetRequestsAsync(Guid employeeId, CancellationToken ct = default)
+    {
+        var requests = await _ledger.GetByEmployeeAsync(employeeId, ct);
+        return requests.Select(ToDto).ToList();
+    }
+
+    public async Task<BalanceDto> GetBalanceAsync(Guid employeeId, CancellationToken ct = default)
+    {
+        await EnsureAccrualsThroughAsync(employeeId, _clock.Today, ct);
+        var lots = await _ledger.GetLotsByEmployeeAsync(employeeId, ct);
+        var hours = BalanceEngine.CurrentBalance(lots.Select(ToEngineLot));
+
+        return new BalanceDto(
+            hours,
+            EngineMath.Round2(hours / DefaultHoursPerWorkingDay),
+            lots.Select(l => new LotDto(
+                l.Id,
+                ParseAccount(l.Account),
+                l.EarnedMonth,
+                l.UsageStart,
+                l.ExpiryDate,
+                l.InitialHours,
+                l.RemainingHours)).ToArray());
+    }
+
+    public async Task<List<LedgerEntryDto>> GetLedgerAsync(Guid employeeId, CancellationToken ct = default)
+    {
+        var entries = await _ledger.GetLedgerByEmployeeAsync(employeeId, ct);
+        return entries.Select(e => new LedgerEntryDto(
+            e.Id,
+            e.RequestId,
+            e.LotId,
+            ParseAccount(e.Account),
+            e.EntryType,
+            e.Hours,
+            e.OccurredOn,
+            e.CreatedAt)).ToList();
+    }
+
+    private async Task<HolidayRequestDto> DecideAsync(
+        Guid requestId,
+        Guid decidedByUserId,
+        string newStatus,
+        string? note,
+        CancellationToken ct)
+    {
+        var request = await _ledger.GetByIdAsync(requestId, ct)
+                      ?? throw new AppErrorException(404, $"Holiday request {requestId} not found.");
+
+        if (request.Status != RequestStatuses.Pending)
+        {
+            throw new AppErrorException(409, $"Holiday request is already {request.Status}.");
+        }
+
+        var decider = await _users.GetByIdAsync(decidedByUserId, ct)
+                      ?? throw new AppErrorException(403, "Decision maker not found.");
+        var isSelfApproval = decider.EmployeeId == request.EmployeeId;
+
+        var reservations = await _ledger.GetLedgerByRequestAsync(requestId, ct);
+        var lots = await _ledger.GetLotsByEmployeeAsync(request.EmployeeId, ct);
+        var entries = new List<LedgerEntryEntity>();
+        var lotUpdates = new List<LotUpdate>();
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var reservation in reservations.Where(e => e.EntryType == LedgerEntryTypes.Reservation))
+        {
+            if (newStatus == RequestStatuses.Approved)
+            {
+                entries.Add(CreateLedgerEntry(
+                    request.EmployeeId,
+                    requestId,
+                    reservation.LotId,
+                    ParseAccount(request.Account),
+                    LedgerEntryTypes.ReservationRelease,
+                    -reservation.Hours,
+                    request.StartDate,
+                    decidedByUserId,
+                    now));
+                entries.Add(CreateLedgerEntry(
+                    request.EmployeeId,
+                    requestId,
+                    reservation.LotId,
+                    ParseAccount(request.Account),
+                    LedgerEntryTypes.Usage,
+                    reservation.Hours,
+                    request.StartDate,
+                    decidedByUserId,
+                    now));
+            }
+            else
+            {
+                entries.Add(CreateLedgerEntry(
+                    request.EmployeeId,
+                    requestId,
+                    reservation.LotId,
+                    ParseAccount(request.Account),
+                    LedgerEntryTypes.ReservationRelease,
+                    -reservation.Hours,
+                    request.StartDate,
+                    decidedByUserId,
+                    now));
+
+                var lot = lots.FirstOrDefault(l => l.Id == reservation.LotId);
+                if (lot is not null)
+                {
+                    lotUpdates.Add(new LotUpdate(
+                        lot.Id,
+                        lot.Version,
+                        EngineMath.Round4(lot.RemainingHours - reservation.Hours)));
+                }
+            }
+        }
+
+        bool updated;
+        try
+        {
+            updated = newStatus == RequestStatuses.Approved
+                ? await _ledger.ApproveAsync(requestId, request.Version, decidedByUserId, isSelfApproval, note, entries, lotUpdates, ct)
+                : await _ledger.RejectAsync(requestId, request.Version, decidedByUserId, isSelfApproval, note, entries, lotUpdates, ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new AppErrorException(409, ex.Message);
+        }
+
+        if (!updated)
+        {
+            throw new AppErrorException(409, "Holiday request changed while being decided.");
+        }
+
+        return new HolidayRequestDto(
+            request.Id,
+            request.EmployeeId,
+            ParseAccount(request.Account),
+            request.StartDate,
+            request.EndDate,
+            request.CostHours,
+            newStatus,
+            request.CreatedAt,
+            now,
+            note,
+            isSelfApproval);
+    }
+
+    private async Task<Evaluation> EvaluateAsync(
+        Guid employeeId,
+        HolidayAccount account,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken ct)
+    {
+        if (to < from)
+        {
+            throw new AppErrorException(400, "Request end date cannot be before start date.");
+        }
+
+        var employee = await _employees.GetByIdAsync(employeeId, ct)
+                       ?? throw new AppErrorException(404, $"Employee {employeeId} not found.");
+
+        var violations = new List<string>();
+        if (!employee.IsActive)
+        {
+            violations.Add("Employee is inactive.");
+        }
+
+        if (from < _clock.Today)
+        {
+            violations.Add("Past dates cannot be requested.");
+        }
+
+        await EnsureAccrualsThroughAsync(employeeId, to, ct);
+
+        var accountCode = AccountCode(account);
+        var lotEntities = (await _ledger.GetLotsByEmployeeAsync(employeeId, ct))
+            .Where(l => l.Account == accountCode)
+            .ToArray();
+        var lots = lotEntities.Select(ToEngineLot).ToArray();
+
+        var todayMonth = new DateOnly(_clock.Today.Year, _clock.Today.Month, 1);
+        var balanceBefore = BalanceEngine.CurrentBalance(lots.Where(l => l.EarnedMonth <= todayMonth));
+        var schedules = await GetScheduleRulesAsync(employeeId, ct);
+        var calendar = await GetCalendarAsync(from, to, ct);
+        var cost = DayCostEngine.CostForRange(from, to, schedules, calendar);
+
+        var workingDates = new List<DateOnly>();
+        for (var dayNumber = from.DayNumber; dayNumber <= to.DayNumber; dayNumber++)
+        {
+            var date = DateOnly.FromDayNumber(dayNumber);
+            if (DayCostEngine.CostForDate(date, schedules, calendar) > 0)
+            {
+                workingDates.Add(date);
+            }
+        }
+
+        if (cost.WorkingDayCount == 0)
+        {
+            violations.Add("Date range contains no working days.");
+        }
+
+        if (await _ledger.HasOverlapAsync(employeeId, from, to, null, ct))
+        {
+            violations.Add("Request overlaps an existing pending or approved request.");
+        }
+
+        var consumption = ConsumptionEngine.Consume(lots, account, from, cost.TotalHours);
+        var hoursPerDay = GetHoursPerDay(from, schedules);
+
+        if (consumption.UnallocatedHours > 0)
+        {
+            if (account == HolidayAccount.Week6)
+            {
+                violations.Add("Week 6 cannot be used before it is earned.");
+            }
+            else
+            {
+                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay);
+                if (consumption.UnallocatedHours > maxDebt)
+                {
+                    violations.Add($"Debt cannot exceed {BalanceEngine.DebtRules.MaxDebtDaysWeeks1To5} working days.");
+                }
+            }
+        }
+
+        var deadline = account == HolidayAccount.Weeks1To5
+            ? new DateOnly(HolidayYearStartYear(from) + 1, 8, 31)
+            : new DateOnly(from.Year, 12, 31);
+        var deadlineMonth = new DateOnly(deadline.Year, deadline.Month, 1);
+
+        var futureAccruals = lots
+            .Where(l => l.EarnedMonth > todayMonth && l.EarnedMonth <= deadlineMonth)
+            .Select(l => new AccrualEntry(l.EarnedMonth, l.InitialHours, account));
+
+        var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
+        var futureUsage = existingRequests
+            .Where(r => r.Account == accountCode
+                        && r.Status == RequestStatuses.Approved
+                        && r.StartDate > _clock.Today
+                        && r.EndDate <= deadline)
+            .Select(r => r.CostHours)
+            .Concat([cost.TotalHours]);
+
+        var expiries = lots
+            .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate <= deadline)
+            .Select(l => l.RemainingHours);
+
+        var projected = BalanceEngine.Project(
+            balanceBefore,
+            futureAccruals,
+            futureUsage,
+            expiries,
+            hoursPerDay).ProjectedHours;
+
+        if (account == HolidayAccount.Week6 && projected < 0)
+        {
+            violations.Add("Week 6 balance cannot be negative.");
+        }
+
+        if (account == HolidayAccount.Weeks1To5 && projected < 0)
+        {
+            violations.Add("Projected balance on 31 August must be at least 0.");
+        }
+
+        return new Evaluation(
+            employee,
+            account,
+            lotEntities,
+            consumption,
+            cost,
+            workingDates,
+            balanceBefore,
+            EngineMath.Round4(balanceBefore - cost.TotalHours),
+            projected,
+            violations);
+    }
+
+    private async Task EnsureAccrualsThroughAsync(Guid employeeId, DateOnly through, CancellationToken ct)
+    {
+        var employee = await _employees.GetByIdAsync(employeeId, ct)
+                       ?? throw new AppErrorException(404, $"Employee {employeeId} not found.");
+
+        var firstMonth = new DateOnly(employee.EmploymentStart.Year, employee.EmploymentStart.Month, 1);
+        var throughMonth = new DateOnly(through.Year, through.Month, 1);
+        if (throughMonth < firstMonth)
+        {
+            return;
+        }
+
+        var weeksStartYear = HolidayYearStartYear(employee.EmploymentStart);
+        var weeksEndYear = HolidayYearStartYear(through);
+
+        for (var year = weeksStartYear; year <= weeksEndYear; year++)
+        {
+            var entries = AccrualEngine.ForHolidayYear(
+                year,
+                HolidayAccount.Weeks1To5,
+                AccrualEngine.FullTimeAnnualHoursWeeks1To5);
+
+            foreach (var entry in entries.Where(e => e.EarnedMonth >= firstMonth && e.EarnedMonth <= throughMonth))
+            {
+                await InsertLotIfMissingAsync(
+                    employeeId,
+                    HolidayAccount.Weeks1To5,
+                    entry,
+                    new DateOnly(year, 9, 1),
+                    new DateOnly(year + 1, 8, 31),
+                    ct);
+            }
+        }
+
+        for (var year = employee.EmploymentStart.Year; year <= through.Year; year++)
+        {
+            var entries = AccrualEngine.ForYear(
+                year,
+                HolidayAccount.Week6,
+                AccrualEngine.FullTimeAnnualHoursWeek6);
+
+            foreach (var entry in entries.Where(e => e.EarnedMonth >= firstMonth && e.EarnedMonth <= throughMonth))
+            {
+                await InsertLotIfMissingAsync(
+                    employeeId,
+                    HolidayAccount.Week6,
+                    entry,
+                    new DateOnly(year, 6, 1),
+                    new DateOnly(year, 12, 31),
+                    ct);
+            }
+        }
+    }
+
+    private async Task InsertLotIfMissingAsync(
+        Guid employeeId,
+        HolidayAccount account,
+        AccrualEntry entry,
+        DateOnly usageStart,
+        DateOnly expiry,
+        CancellationToken ct)
+    {
+        var existing = await _ledger.GetLotByKeyAsync(employeeId, AccountCode(account), entry.EarnedMonth, ct);
+        if (existing is not null)
+        {
+            return;
+        }
+
+        var lotId = Guid.NewGuid();
+        await _ledger.InsertLotAsync(new LotEntity
+        {
+            Id = lotId,
+            EmployeeId = employeeId,
+            Account = AccountCode(account),
+            InitialHours = entry.Hours,
+            RemainingHours = entry.Hours,
+            EarnedMonth = entry.EarnedMonth,
+            UsageStart = usageStart,
+            ExpiryDate = expiry,
+            Version = 0
+        }, ct);
+
+        await _ledger.InsertLedgerEntryAsync(CreateLedgerEntry(
+            employeeId,
+            null,
+            lotId,
+            account,
+            LedgerEntryTypes.Accrual,
+            entry.Hours,
+            entry.EarnedMonth,
+            null,
+            DateTimeOffset.UtcNow), ct);
+    }
+
+    private async Task<IReadOnlyList<WorkScheduleRule>> GetScheduleRulesAsync(Guid employeeId, CancellationToken ct)
+    {
+        var schedules = await _schedules.GetByEmployeeAsync(employeeId, ct);
+        if (schedules.Count == 0)
+        {
+            throw new AppErrorException(400, "Employee has no work schedule.");
+        }
+
+        var result = new List<WorkScheduleRule>(schedules.Count);
+        foreach (var schedule in schedules)
+        {
+            var days = await _schedules.GetDaysAsync(schedule.Id, ct);
+            result.Add(new WorkScheduleRule(
+                schedule.EffectiveFrom,
+                schedule.EffectiveTo,
+                days.Select(d => new ScheduleDayRule(d.Weekday, d.StartTime, d.EndTime)).ToArray()));
+        }
+
+        return result;
+    }
+
+    private async Task<IReadOnlyList<CalendarDay>> GetCalendarAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var days = await _ledger.GetCalendarDaysAsync(from, to, ct);
+        return days.Select(d => new CalendarDay(d.Date, ParseCalendarType(d.Type))).ToArray();
+    }
+
+    private static decimal GetHoursPerDay(DateOnly date, IReadOnlyList<WorkScheduleRule> schedules)
+    {
+        var hours = DayCostEngine.ScheduledHoursForWeekday(date, schedules);
+        return hours > 0 ? hours : DefaultHoursPerWorkingDay;
+    }
+
+    private static int HolidayYearStartYear(DateOnly date) => date.Month >= 9 ? date.Year : date.Year - 1;
+
+    private static string AccountCode(HolidayAccount account) => account.ToString();
+
+    private static HolidayAccount ParseAccount(string account) =>
+        Enum.Parse<HolidayAccount>(account);
+
+    private static CalendarDayType ParseCalendarType(string type) => type switch
+    {
+        CalendarDayTypes.PublicHoliday => CalendarDayType.PublicHoliday,
+        CalendarDayTypes.CompanyDayOff => CalendarDayType.CompanyDayOff,
+        _ => CalendarDayType.Working
+    };
+
+    private static EngineLot ToEngineLot(LotEntity lot) => new(
+        lot.Id,
+        ParseAccount(lot.Account),
+        lot.InitialHours,
+        lot.RemainingHours,
+        lot.EarnedMonth,
+        lot.UsageStart,
+        lot.ExpiryDate,
+        lot.Version);
+
+    private static LedgerEntryEntity CreateLedgerEntry(
+        Guid employeeId,
+        Guid? requestId,
+        Guid? lotId,
+        HolidayAccount account,
+        string entryType,
+        decimal hours,
+        DateOnly occurredOn,
+        Guid? createdBy,
+        DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        RequestId = requestId,
+        LotId = lotId,
+        Account = AccountCode(account),
+        EntryType = entryType,
+        Hours = EngineMath.Round4(hours),
+        OccurredOn = occurredOn,
+        CreatedBy = createdBy,
+        RuleSetVersion = RuleSetVersion,
+        CreatedAt = now,
+        Version = 0
+    };
+
+    private static HolidayRequestDto ToDto(HolidayRequestEntity r) => new(
+        r.Id,
+        r.EmployeeId,
+        ParseAccount(r.Account),
+        r.StartDate,
+        r.EndDate,
+        r.CostHours,
+        r.Status,
+        r.CreatedAt,
+        r.DecidedAt,
+        r.DecisionNote,
+        r.IsSelfApproval);
+
+    private sealed record Evaluation(
+        EmployeeEntity Employee,
+        HolidayAccount Account,
+        LotEntity[] AccountLotEntities,
+        ConsumptionResult Consumption,
+        RangeCostResult Cost,
+        IReadOnlyList<DateOnly> WorkingDates,
+        decimal BalanceBefore,
+        decimal BalanceAfter,
+        decimal ProjectedAtAug31,
+        IReadOnlyList<string> Violations);
+}

@@ -39,6 +39,20 @@ public sealed class AccrualEngineTests
     }
 
     [Fact]
+    public void ForHolidayYear_RunsSeptemberToAugustAndTotals185Hours()
+    {
+        var entries = AccrualEngine.ForHolidayYear(
+            2026,
+            HolidayAccount.Weeks1To5,
+            AccrualEngine.FullTimeAnnualHoursWeeks1To5);
+
+        Assert.Equal(12, entries.Count);
+        Assert.Equal(new DateOnly(2026, 9, 1), entries[0].EarnedMonth);
+        Assert.Equal(new DateOnly(2027, 8, 1), entries[^1].EarnedMonth);
+        Assert.Equal(185m, entries.Sum(e => e.Hours));
+    }
+
+    [Fact]
     public void ForEmploymentYear_ProratesByEmployedDays()
     {
         var entries = AccrualEngine.ForEmploymentYear(
