@@ -38,4 +38,10 @@ public sealed class UserRepository : IUserRepository
         await using var db = new HolidayCalcDataConnection(_connectionString);
         await db.InsertAsync(user, token: ct);
     }
+
+    public async Task UpdateAsync(UserEntity user, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await db.UpdateAsync(user, token: ct);
+    }
 }
