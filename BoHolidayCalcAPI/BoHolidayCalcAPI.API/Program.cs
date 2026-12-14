@@ -1,10 +1,13 @@
+using System.Text.Json.Serialization;
 using BoHolidayCalcAPI.API.Auth;
 using BoHolidayCalcAPI.API.Endpoints;
 using BoHolidayCalcRepo.repo.Migrations;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Auth;
 using BoHolidayCalcService.service.Common;
+using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Org;
+using BoHolidayCalcService.service.Requests;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,12 +18,18 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 builder.Services.AddHolidayCalcMigrations(connectionString);
 
 builder.Services.AddSingleton<IUserRepository>(_ => new UserRepository(connectionString));
 builder.Services.AddSingleton<IDepartmentRepository>(_ => new DepartmentRepository(connectionString));
 builder.Services.AddSingleton<IEmployeeRepository>(_ => new EmployeeRepository(connectionString));
 builder.Services.AddSingleton<IWorkScheduleRepository>(_ => new WorkScheduleRepository(connectionString));
+builder.Services.AddSingleton<IHolidayLedgerRepository>(_ => new HolidayLedgerRepository(connectionString));
+builder.Services.AddSingleton<IClock, SystemClock>();
 
 builder.Services.AddSingleton<IAuthService>(sp => new AuthService(
     sp.GetRequiredService<IUserRepository>(),
@@ -33,6 +42,13 @@ builder.Services.AddSingleton<IOrgService>(sp => new OrgService(
     sp.GetRequiredService<IWorkScheduleRepository>(),
     sp.GetRequiredService<IUserRepository>(),
     builder.Configuration["OrgEmailDomain"]));
+
+builder.Services.AddSingleton<IRequestService>(sp => new RequestService(
+    sp.GetRequiredService<IEmployeeRepository>(),
+    sp.GetRequiredService<IUserRepository>(),
+    sp.GetRequiredService<IWorkScheduleRepository>(),
+    sp.GetRequiredService<IHolidayLedgerRepository>(),
+    sp.GetRequiredService<IClock>()));
 
 builder.Services.AddHolidayCalcAuth(builder.Configuration);
 
@@ -75,6 +91,7 @@ app.UseHttpsRedirection();
 
 app.MapAuthEndpoints();
 app.MapOrgEndpoints();
+app.MapRequestEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();

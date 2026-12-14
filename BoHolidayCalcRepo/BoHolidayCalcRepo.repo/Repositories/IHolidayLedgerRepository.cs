@@ -1,0 +1,40 @@
+using BoHolidayCalcRepo.repo.Entities;
+
+namespace BoHolidayCalcRepo.repo.Repositories;
+
+public interface IHolidayLedgerRepository
+{
+    Task<List<HolidayRequestEntity>> GetByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
+    Task<HolidayRequestEntity?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<List<LedgerEntryEntity>> GetLedgerByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
+    Task<List<LedgerEntryEntity>> GetLedgerByRequestAsync(Guid requestId, CancellationToken ct = default);
+    Task<List<HolidayLotEntity>> GetLotsByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
+    Task<HolidayLotEntity?> GetLotByKeyAsync(Guid employeeId, string account, DateOnly earnedMonth, CancellationToken ct = default);
+    Task InsertLotAsync(HolidayLotEntity lot, CancellationToken ct = default);
+    Task InsertLedgerEntryAsync(LedgerEntryEntity entry, CancellationToken ct = default);
+    Task<List<CalendarDayEntity>> GetCalendarDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+    Task<bool> HasOverlapAsync(Guid employeeId, DateOnly from, DateOnly to, Guid? excludeRequestId, CancellationToken ct = default);
+    Task SubmitAsync(
+        HolidayRequestEntity request,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default);
+    Task<bool> ApproveAsync(
+        Guid requestId,
+        int expectedVersion,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default);
+    Task<bool> RejectAsync(
+        Guid requestId,
+        int expectedVersion,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default);
+}

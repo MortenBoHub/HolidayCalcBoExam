@@ -34,6 +34,40 @@ public static class AccrualEngine
         return result;
     }
 
+    public static IReadOnlyList<AccrualEntry> ForHolidayYear(
+        int startYear,
+        HolidayAccount account,
+        decimal annualHours)
+    {
+        ValidateYear(startYear);
+        ValidateYear(startYear + 1);
+        ValidateAnnualHours(annualHours);
+
+        if (account != HolidayAccount.Weeks1To5)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(account),
+                account,
+                "Holiday-year accrual is only defined for the Weeks 1-5 account.");
+        }
+
+        var monthly = EngineMath.Round4(annualHours / 12m);
+        var result = new List<AccrualEntry>(12);
+        var allocated = 0m;
+
+        for (var i = 0; i < 12; i++)
+        {
+            var monthIndex = (8 + i) % 12 + 1;
+            var year = startYear + (8 + i) / 12;
+            var hours = i == 11 ? EngineMath.Round4(annualHours - allocated) : monthly;
+
+            result.Add(new AccrualEntry(new DateOnly(year, monthIndex, 1), hours, account));
+            allocated = EngineMath.Round4(allocated + hours);
+        }
+
+        return result;
+    }
+
     public static IReadOnlyList<AccrualEntry> ForEmploymentYear(
         int year,
         DateOnly employmentStart,
