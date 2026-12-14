@@ -1,0 +1,96 @@
+import { isAxiosError, type AxiosResponse } from 'axios'
+import { HolidayCalcApi } from './api'
+import type {
+  DecideRequestDto,
+  LoginRequest,
+  PreviewRequestDto,
+  SubmitRequestDto,
+} from './api'
+import type {
+  BalanceDto,
+  HolidayRequestDto,
+  LedgerEntryDto,
+  LoginResponse,
+  RequestPreviewDto,
+  UserDto,
+} from '../types'
+
+const TOKEN_KEY = 'boholidaycalc.token'
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5234'
+
+const api = new HolidayCalcApi<string>({
+  baseURL,
+  secure: true,
+  securityWorker: (token) =>
+    token ? { headers: { Authorization: `Bearer ${token}` } } : {},
+})
+
+api.setSecurityData(sessionStorage.getItem(TOKEN_KEY))
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+export function getToken(): string | null {
+  return sessionStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string): void {
+  sessionStorage.setItem(TOKEN_KEY, token)
+  api.setSecurityData(token)
+}
+
+export function clearToken(): void {
+  sessionStorage.removeItem(TOKEN_KEY)
+  api.setSecurityData(null)
+}
+
+function problemMessage(data: unknown, fallback: string): string {
+  if (data && typeof data === 'object') {
+    const problem = data as { title?: string; detail?: string }
+    return problem.detail ?? problem.title ?? fallback
+  }
+  return fallback
+}
+
+async function call<T>(request: Promise<AxiosResponse<unknown>>): Promise<T> {
+  try {
+    const response = await request
+    return response.data as T
+  } catch (error: unknown) {
+    if (isAxiosError(error)) {
+      const status = error.response?.status ?? 0
+      const message = problemMessage(error.response?.data, error.message)
+
+      if (status === 401) {
+        clearToken()
+        window.dispatchEvent(new Event('boholidaycalc:unauthorized'))
+      }
+
+      throw new ApiError(status, message)
+    }
+    throw error
+  }
+}
+
+export const holidayCalcApi = {
+  login: (data: LoginRequest) => call<LoginResponse>(api.auth.login(data)),
+  me: () => call<UserDto>(api.auth.getCurrentUser()),
+  balance: () => call<BalanceDto>(api.balance.getOwnBalance()),
+  requests: () => call<HolidayRequestDto[]>(api.requests.getOwnHolidayRequests()),
+  ledger: () => call<LedgerEntryDto[]>(api.ledger.getOwnLedger()),
+  preview: (data: PreviewRequestDto) =>
+    call<RequestPreviewDto>(api.requests.previewOwnHolidayRequest(data)),
+  submit: (data: SubmitRequestDto) =>
+    call<HolidayRequestDto>(api.requests.submitHolidayRequest(data)),
+  approve: (id: string, data: DecideRequestDto) =>
+    call<HolidayRequestDto>(api.requests.approveHolidayRequest(id, data)),
+  reject: (id: string, data: DecideRequestDto) =>
+    call<HolidayRequestDto>(api.requests.rejectHolidayRequest(id, data)),
+}

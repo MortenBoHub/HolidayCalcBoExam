@@ -1,0 +1,65 @@
+import type { HolidayAccount } from './api/api'
+
+export interface LoginResponse {
+  token: string
+  user: UserDto
+}
+
+export interface UserDto {
+  id: string
+  email: string
+  displayName: string
+  role: string
+  employeeId: string | null
+}
+
+export interface LotDto {
+  id: string
+  account: HolidayAccount
+  earnedMonth: string
+  usageStart: string
+  expiryDate: string
+  initialHours: number
+  remainingHours: number
+}
+
+export interface BalanceDto {
+  hours: number
+  dayEquivalent: number
+  lots: LotDto[]
+}
+
+export interface RequestPreviewDto {
+  costHours: number
+  workingDays: number
+  workingDates: string[]
+  balanceBefore: number
+  balanceAfter: number
+  projectedAtAug31: number
+  violations: string[]
+}
+
+export interface HolidayRequestDto {
+  id: string
+  employeeId: string
+  account: HolidayAccount
+  from: string
+  to: string
+  costHours: number
+  status: string
+  createdAt: string
+  decidedAt: string | null
+  decisionNote: string | null
+  isSelfApproval: boolean
+}
+
+export interface LedgerEntryDto {
+  id: string
+  requestId: string | null
+  lotId: string | null
+  account: HolidayAccount
+  entryType: string
+  hours: number
+  occurredOn: string
+  createdAt: string
+}

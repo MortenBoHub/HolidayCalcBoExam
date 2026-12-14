@@ -1,75 +1,67 @@
-# React + TypeScript + Vite
+# BoHolidayCalc client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite client for the BoHolidayCalc exam project.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Start the API first:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+docker compose up -d
+dotnet run --project BoHolidayCalcAPI/BoHolidayCalcAPI.API/BoHolidayCalcAPI.API.csproj --launch-profile http
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The API listens on `http://localhost:5234` and exposes its OpenAPI document at
+`http://localhost:5234/openapi/v1.json` in Development.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Then start the client:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```powershell
+cd BoCalcFrontend/BoHolidayCalc
+npm install
+npm run dev
+```
 
+Open `http://localhost:5173`.
+
+Copy `.env.example` to `.env` to override the API base URL if needed.
+
+## Demo logins
+
+| Role | Email | Password |
+|---|---|---|
+| Employee | `employee@businessesbjerg.com` | `ChangeMe123!` |
+| Accountant | `accountant@businessesbjerg.com` | `ChangeMe123!` |
+| Owner | `owner@businessesbjerg.com` | `ChangeMe123!` |
+
+The login page has buttons that fill these credentials.
+
+## Generated API client
+
+`src/api/api.ts` is generated from the API OpenAPI document with
+`swagger-typescript-api`. Regenerate it while the API is running:
+
+```powershell
+npm run generate:api
+```
+
+`src/api/client.ts` is a small hand-written wrapper around the generated client.
+It stores the JWT in `sessionStorage`, attaches it to requests, and converts
+HTTP errors into application errors.
+
+## Structure
+
+- `src/auth/` — auth context, role guards, and role constants.
+- `src/components/` — balance cards, request form, and request list.
+- `src/pages/` — login page and dashboard.
+- `src/types.ts` — client-side DTOs.
+- `src/utils/format.ts` — Danish formatting helpers.
+
+All user-facing text is in Danish.
+
+## Checks
+
+```powershell
+npm run build
+npm run lint
 ```
