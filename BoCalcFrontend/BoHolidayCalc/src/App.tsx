@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import { RequireRole } from './auth/RequireRole'
 import { homeForRole, MANAGER_ROLES, ROLE_EMPLOYEE } from './auth/roles'
+import { AccountantInboxPage } from './pages/AccountantInboxPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
@@ -36,6 +37,14 @@ export default function App() {
             element={
               <RequireRole roles={MANAGER_ROLES}>
                 <DashboardPage manager />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/indbakke"
+            element={
+              <RequireRole roles={MANAGER_ROLES}>
+                <AccountantInboxPage />
               </RequireRole>
             }
           />

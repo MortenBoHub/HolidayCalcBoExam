@@ -8,6 +8,8 @@ import type {
 } from './api'
 import type {
   BalanceDto,
+  DepartmentDto,
+  EmployeeDto,
   HolidayRequestDto,
   LedgerEntryDto,
   LoginResponse,
@@ -82,6 +84,15 @@ async function call<T>(request: Promise<AxiosResponse<unknown>>): Promise<T> {
 export const holidayCalcApi = {
   login: (data: LoginRequest) => call<LoginResponse>(api.auth.login(data)),
   me: () => call<UserDto>(api.auth.getCurrentUser()),
+  departments: () => call<DepartmentDto[]>(api.departments.getDepartments()),
+  employees: () => call<EmployeeDto[]>(api.employees.getEmployees()),
+  employee: (id: string) => call<EmployeeDto>(api.employees.getEmployee(id)),
+  employeeBalance: (id: string) =>
+    call<BalanceDto>(api.employees.getEmployeeBalance(id)),
+  employeeRequests: (id: string) =>
+    call<HolidayRequestDto[]>(api.employees.getEmployeeHolidayRequests(id)),
+  employeeLedger: (id: string) =>
+    call<LedgerEntryDto[]>(api.employees.getEmployeeLedger(id)),
   balance: () => call<BalanceDto>(api.balance.getOwnBalance()),
   requests: () => call<HolidayRequestDto[]>(api.requests.getOwnHolidayRequests()),
   ledger: () => call<LedgerEntryDto[]>(api.ledger.getOwnLedger()),
