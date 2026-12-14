@@ -11,6 +11,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "BoHolidayCalcService", "BoH
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoHolidayCalcService.service", "BoHolidayCalcService\BoHolidayCalcService.service\BoHolidayCalcService.service.csproj", "{0CF751CA-22A1-4AFD-94BA-4EA3499568D7}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "BoHolidayCalcRepo", "BoHolidayCalcRepo", "{D5C4868F-F123-E447-F6A1-B9B5499182BE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BoHolidayCalcRepo.repo", "BoHolidayCalcRepo\BoHolidayCalcRepo.repo\BoHolidayCalcRepo.repo.csproj", "{82915B35-2B11-4256-AD07-D4A057A9C805}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -45,6 +49,18 @@ Global
 		{0CF751CA-22A1-4AFD-94BA-4EA3499568D7}.Release|x64.Build.0 = Release|Any CPU
 		{0CF751CA-22A1-4AFD-94BA-4EA3499568D7}.Release|x86.ActiveCfg = Release|Any CPU
 		{0CF751CA-22A1-4AFD-94BA-4EA3499568D7}.Release|x86.Build.0 = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|x64.Build.0 = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Debug|x86.Build.0 = Debug|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|Any CPU.Build.0 = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|x64.ActiveCfg = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|x64.Build.0 = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|x86.ActiveCfg = Release|Any CPU
+		{82915B35-2B11-4256-AD07-D4A057A9C805}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -52,5 +68,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{9B7251A0-FD96-4634-834E-33A852B104F1} = {E2287E1E-0563-4418-4E62-920523EE2D70}
 		{0CF751CA-22A1-4AFD-94BA-4EA3499568D7} = {1759377A-116A-F2F3-3D60-927A4483424F}
+		{82915B35-2B11-4256-AD07-D4A057A9C805} = {D5C4868F-F123-E447-F6A1-B9B5499182BE}
 	EndGlobalSection
 EndGlobal
