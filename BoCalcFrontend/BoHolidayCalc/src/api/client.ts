@@ -19,6 +19,7 @@ import type {
   LoginResponse,
   ProjectionDto,
   RequestPreviewDto,
+  TransferRequestDto,
   UserDto,
 } from '../types'
 
@@ -132,4 +133,12 @@ export const holidayCalcApi = {
     call<HolidayRequestDto>(api.requests.approveCancellationRequest(id, data)),
   rejectCancellation: (id: string, data: DecideCancellationDto) =>
     call<HolidayRequestDto>(api.requests.rejectCancellationRequest(id, data)),
+  transfers: () => call<TransferRequestDto[]>(api.instance.get('/transfers')),
+  pendingTransfers: () => call<TransferRequestDto[]>(api.instance.get('/transfers/pending')),
+  submitTransfer: (data: { account: import('../api/api').HolidayAccount; hours: number; writtenAgreement: boolean; note?: string | null }) =>
+    call<TransferRequestDto>(api.instance.post('/transfers', data)),
+  approveTransfer: (id: string, data: { note?: string | null }) =>
+    call<TransferRequestDto>(api.instance.post('/transfers/' + id + '/approve', data)),
+  rejectTransfer: (id: string, data: { note?: string | null }) =>
+    call<TransferRequestDto>(api.instance.post('/transfers/' + id + '/reject', data)),
 }

@@ -63,6 +63,10 @@ export function entryTypeLabel(entryType: string): string {
       return 'Forbrug'
     case 'Cancellation':
       return 'Annullering'
+    case 'TransferOut':
+      return 'Overf�rsel ud'
+    case 'TransferIn':
+      return 'Overf�rsel ind'
     default:
       return entryType
   }

@@ -397,4 +397,112 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
             throw;
         }
     }
+
+    public async Task<List<TransferRequestEntity>> GetTransfersByEmployeeAsync(Guid employeeId, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<TransferRequestEntity>()
+            .Where(t => t.EmployeeId == employeeId)
+            .OrderByDescending(t => t.SubmittedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<TransferRequestEntity>> GetPendingTransfersAsync(CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<TransferRequestEntity>()
+            .Where(t => t.Status == RequestStatuses.Pending)
+            .OrderBy(t => t.SubmittedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<TransferRequestEntity?> GetTransferByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<TransferRequestEntity>().FirstOrDefaultAsync(t => t.Id == id, ct);
+    }
+
+    public async Task InsertTransferAsync(TransferRequestEntity entity, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await db.InsertAsync(entity, token: ct);
+    }
+
+    public async Task<bool> DecideTransferAsync(
+        Guid transferId,
+        int expectedVersion,
+        string newStatus,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        DateTimeOffset decidedAt,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await using var transaction = await db.BeginTransactionAsync(ct);
+
+        try
+        {
+            var affected = await db.ExecuteAsync(
+                """
+                UPDATE transfer_requests
+                SET status = @status,
+                    decided_at = @decidedAt,
+                    decided_by = @decidedBy,
+                    decision_note = @note,
+                    is_self_approval = @isSelfApproval,
+                    version = version + 1
+                WHERE id = @id AND version = @expectedVersion AND status = 'Pending'
+                """,
+                new
+                {
+                    status = newStatus,
+                    decidedAt,
+                    decidedBy,
+                    note,
+                    isSelfApproval,
+                    id = transferId,
+                    expectedVersion
+                },
+                ct);
+
+            if (affected != 1)
+            {
+                await transaction.RollbackAsync(ct);
+                return false;
+            }
+
+            foreach (var update in updates)
+            {
+                var lotAffected = await db.ExecuteAsync(
+                    """
+                    UPDATE holiday_lots
+                    SET remaining_hours = @remaining, version = version + 1
+                    WHERE id = @id AND version = @expectedVersion
+                    """,
+                    new { remaining = update.NewRemainingHours, id = update.LotId, expectedVersion = update.ExpectedVersion },
+                    ct);
+
+                if (lotAffected != 1)
+                {
+                    throw new InvalidOperationException($"Lot {update.LotId} changed while deciding the transfer.");
+                }
+            }
+
+            foreach (var entry in entries)
+            {
+                await db.InsertAsync(entry, token: ct);
+            }
+
+            await transaction.CommitAsync(ct);
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+    }
 }

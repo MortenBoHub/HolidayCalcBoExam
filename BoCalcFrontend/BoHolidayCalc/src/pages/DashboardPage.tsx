@@ -6,7 +6,9 @@ import { BalanceCard } from '../components/BalanceCard'
 import { ProjectionWidget } from '../components/ProjectionWidget'
 import { RequestForm } from '../components/RequestForm'
 import { RequestList } from '../components/RequestList'
-import type { BalanceDto, HolidayRequestDto } from '../types'
+import { TransferForm } from '../components/TransferForm'
+import { TransferList } from '../components/TransferList'
+import type { BalanceDto, HolidayRequestDto, TransferRequestDto } from '../types'
 
 function sumHours(
   balance: BalanceDto | null,
@@ -24,18 +26,21 @@ function sumHours(
 export function DashboardPage({ manager }: { manager: boolean }) {
   const [balance, setBalance] = useState<BalanceDto | null>(null)
   const [requests, setRequests] = useState<HolidayRequestDto[]>([])
+  const [transfers, setTransfers] = useState<TransferRequestDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [currentBalance, currentRequests] = await Promise.all([
+      const [currentBalance, currentRequests, currentTransfers] = await Promise.all([
         holidayCalcApi.balance(),
         holidayCalcApi.requests(),
+        holidayCalcApi.transfers(),
       ])
       setBalance(currentBalance)
       setRequests(currentRequests)
+      setTransfers(currentTransfers)
       setError('')
     } catch (loadError: unknown) {
       setError(
@@ -196,7 +201,20 @@ export function DashboardPage({ manager }: { manager: boolean }) {
               }
               busyId={busyId}
             />
-            {busyId && <p className="spinner-tekst">Gemmer ændring…</p>}
+            {busyId && <p className="spinner-tekst">Gemmer �ndring�</p>}
+          </section>
+        </div>
+
+        <div className="dashboard-grid">
+          <TransferForm onSubmitted={() => void load()} />
+          <section className="panel ansogninger">
+            <div className="panel-header">
+              <div>
+                <h2>Overf�rselsanmodninger</h2>
+                <p className="panel-beskrivelse">Dine anmodninger om overf�rsel af ferie.</p>
+              </div>
+            </div>
+            <TransferList transfers={transfers} />
           </section>
         </div>
       </main>

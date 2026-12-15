@@ -182,6 +182,8 @@ public static class LedgerEntryTypes
     public const string ReservationRelease = "ReservationRelease";
     public const string Usage = "Usage";
     public const string Cancellation = "Cancellation";
+    public const string TransferOut = "TransferOut";
+    public const string TransferIn = "TransferIn";
 }
 
 public static class CalendarDayTypes
@@ -192,3 +194,58 @@ public static class CalendarDayTypes
 }
 
 public sealed record LotUpdate(Guid LotId, int ExpectedVersion, decimal NewRemainingHours);
+
+[Table("transfer_requests")]
+public sealed class TransferRequestEntity
+{
+    [PrimaryKey, Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("employee_id"), NotNull]
+    public Guid EmployeeId { get; set; }
+
+    [Column("account"), NotNull]
+    public string Account { get; set; } = RequestAccounts.Weeks1To5;
+
+    [Column("hours"), NotNull]
+    public decimal Hours { get; set; }
+
+    [Column("status"), NotNull]
+    public string Status { get; set; } = RequestStatuses.Pending;
+
+    [Column("written_agreement"), NotNull]
+    public bool WrittenAgreement { get; set; }
+
+    [Column("note")]
+    public string? Note { get; set; }
+
+    [Column("submitted_by"), NotNull]
+    public Guid SubmittedBy { get; set; }
+
+    [Column("submitted_at"), NotNull]
+    public DateTimeOffset SubmittedAt { get; set; }
+
+    [Column("decided_by")]
+    public Guid? DecidedBy { get; set; }
+
+    [Column("decided_at")]
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    [Column("decision_note")]
+    public string? DecisionNote { get; set; }
+
+    [Column("is_self_approval"), NotNull]
+    public bool IsSelfApproval { get; set; }
+
+    [Column("deadline_date"), NotNull]
+    public DateOnly DeadlineDate { get; set; }
+
+    [Column("target_usage_start"), NotNull]
+    public DateOnly TargetUsageStart { get; set; }
+
+    [Column("target_expiry_date"), NotNull]
+    public DateOnly TargetExpiryDate { get; set; }
+
+    [Column("version"), NotNull]
+    public int Version { get; set; }
+}
