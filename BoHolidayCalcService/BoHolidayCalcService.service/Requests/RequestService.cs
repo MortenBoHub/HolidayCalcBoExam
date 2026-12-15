@@ -2,6 +2,7 @@ using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
+using BoHolidayCalcService.service.Org;
 using EngineLot = BoHolidayCalcService.service.Engine.HolidayLot;
 using LotEntity = BoHolidayCalcRepo.repo.Entities.HolidayLotEntity;
 
@@ -25,6 +26,11 @@ public interface IRequestService
     Task<TransferRequestDto> DecideTransferAsync(Guid transferId, Guid decidedByUserId, bool approve, string? note, CancellationToken ct = default);
     Task<List<TransferRequestDto>> GetTransfersAsync(Guid employeeId, CancellationToken ct = default);
     Task<List<TransferRequestDto>> GetPendingTransfersAsync(CancellationToken ct = default);
+    Task<ScheduleConversionDto> ConvertScheduleAsync(
+        Guid employeeId,
+        WorkScheduleInput newSchedule,
+        Guid? decidedBy,
+        CancellationToken ct = default);
 }
 
 public sealed class RequestService : IRequestService
@@ -425,7 +431,8 @@ public sealed class RequestService : IRequestService
             e.EntryType,
             e.Hours,
             e.OccurredOn,
-            e.CreatedAt)).ToList();
+            e.CreatedAt,
+            e.Note)).ToList();
     }
 
     private async Task<HolidayRequestDto> DecideAsync(
@@ -896,6 +903,138 @@ public sealed class RequestService : IRequestService
         lot.ExpiryDate,
         lot.Version);
 
+    public async Task<ScheduleConversionDto> ConvertScheduleAsync(
+        Guid employeeId,
+        WorkScheduleInput newSchedule,
+        Guid? decidedBy,
+        CancellationToken ct = default)
+    {
+        var effectiveFrom = newSchedule.EffectiveFrom;
+        var priorDate = effectiveFrom.AddDays(-1);
+        var newDays = newSchedule.Days
+            .Select(d => new ScheduleDayRule(d.Weekday, d.StartTime, d.EndTime))
+            .ToArray();
+        var newHoursPerDay = AverageHoursPerDay(newDays);
+        if (newHoursPerDay <= 0)
+        {
+            throw new AppErrorException(400, "New work schedule has no working hours.");
+        }
+
+        var allRules = await GetScheduleRulesAsync(employeeId, ct);
+        var oldRules = allRules.Where(s => s.EffectiveFrom < effectiveFrom).ToArray();
+        var oldRule = oldRules
+                          .Where(s => s.EffectiveFrom <= priorDate && (s.EffectiveTo is null || priorDate <= s.EffectiveTo))
+                          .OrderByDescending(s => s.EffectiveFrom)
+                          .FirstOrDefault()
+                      ?? oldRules.OrderByDescending(s => s.EffectiveFrom).FirstOrDefault()
+                      ?? throw new AppErrorException(409, "No previous work schedule exists to convert from.");
+        var oldHoursPerDay = AverageHoursPerDay(oldRule.Days);
+        if (oldHoursPerDay <= 0)
+        {
+            throw new AppErrorException(409, "Previous work schedule has no working hours to convert.");
+        }
+
+        var lots = await _ledger.GetLotsByEmployeeAsync(employeeId, ct);
+        var reservedByLot = new Dictionary<Guid, decimal>();
+        var newCostByLot = new Dictionary<Guid, decimal>();
+        var requestUpdates = new List<RequestCostUpdate>();
+        var requests = (await _ledger.GetByEmployeeAsync(employeeId, ct))
+            .Where(r => r.Status is RequestStatuses.Pending or RequestStatuses.Approved or RequestStatuses.CancellationPending
+                        && r.EndDate >= effectiveFrom)
+            .ToArray();
+
+        foreach (var request in requests)
+        {
+            var calendarFrom = request.StartDate < effectiveFrom ? request.StartDate : effectiveFrom;
+            var calendarTo = request.EndDate;
+            var calendar = await GetCalendarAsync(calendarFrom, calendarTo, ct);
+            var preCost = request.StartDate < effectiveFrom
+                ? DayCostEngine.CostForRange(request.StartDate, priorDate, oldRules, calendar).TotalHours
+                : 0m;
+            var postCost = DayCostEngine.CostForRange(
+                request.StartDate < effectiveFrom ? effectiveFrom : request.StartDate,
+                calendarTo,
+                allRules,
+                calendar).TotalHours;
+            var newCost = EngineMath.Round4(preCost + postCost);
+            requestUpdates.Add(new RequestCostUpdate(request.Id, request.Version, newCost));
+
+            var activeEntryType = request.Status == RequestStatuses.Pending
+                ? LedgerEntryTypes.Reservation
+                : LedgerEntryTypes.Usage;
+            var allocations = (await _ledger.GetLedgerByRequestAsync(request.Id, ct))
+                .Where(e => e.EntryType == activeEntryType
+                            && e.LotId is not null
+                            && e.Hours < 0)
+                .GroupBy(e => e.LotId!.Value)
+                .ToDictionary(g => g.Key, g => -g.Sum(e => e.Hours));
+            var allocatedTotal = allocations.Values.Sum();
+            foreach (var (lotId, hours) in allocations)
+            {
+                reservedByLot[lotId] = EngineMath.Round4(reservedByLot.GetValueOrDefault(lotId) + hours);
+                var recosted = allocatedTotal > 0
+                    ? EngineMath.Round4(hours * newCost / allocatedTotal)
+                    : hours;
+                newCostByLot[lotId] = EngineMath.Round4(newCostByLot.GetValueOrDefault(lotId) + recosted);
+            }
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var lotUpdates = new List<LotUpdate>();
+        var entries = new List<LedgerEntryEntity>();
+        var note = $"Schedule changed from {oldHoursPerDay} h/day to {newHoursPerDay} h/day; days preserved.";
+
+        foreach (var lot in lots)
+        {
+            var oldReserved = reservedByLot.GetValueOrDefault(lot.Id);
+            var newReserved = newCostByLot.GetValueOrDefault(lot.Id);
+            var converted = EngineMath.Round4(
+                (lot.RemainingHours + oldReserved) / oldHoursPerDay * newHoursPerDay - newReserved);
+            var delta = EngineMath.Round4(converted - lot.RemainingHours);
+            lotUpdates.Add(new LotUpdate(lot.Id, lot.Version, converted));
+            entries.Add(CreateLedgerEntry(
+                employeeId,
+                null,
+                lot.Id,
+                ParseAccount(lot.Account),
+                LedgerEntryTypes.ScheduleChangeAdjustment,
+                delta,
+                effectiveFrom,
+                decidedBy,
+                now,
+                note));
+        }
+
+        try
+        {
+            await _ledger.ApplyScheduleConversionAsync(
+                new ScheduleConversionBatch(lotUpdates, requestUpdates, entries), ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new AppErrorException(409, ex.Message);
+        }
+
+        return new ScheduleConversionDto(
+            employeeId,
+            effectiveFrom,
+            oldHoursPerDay,
+            newHoursPerDay,
+            lotUpdates.Count,
+            requestUpdates.Count);
+    }
+
+    private static decimal AverageHoursPerDay(IReadOnlyList<ScheduleDayRule> days)
+    {
+        var total = 0m;
+        foreach (var day in days)
+        {
+            total += (decimal)(day.EndTime - day.StartTime).TotalHours;
+        }
+
+        return EngineMath.Round4(total / 5m);
+    }
+
     private static LedgerEntryEntity CreateLedgerEntry(
         Guid employeeId,
         Guid? requestId,
@@ -905,7 +1044,8 @@ public sealed class RequestService : IRequestService
         decimal hours,
         DateOnly occurredOn,
         Guid? createdBy,
-        DateTimeOffset now) => new()
+        DateTimeOffset now,
+        string? note = null) => new()
     {
         Id = Guid.NewGuid(),
         EmployeeId = employeeId,
@@ -916,6 +1056,7 @@ public sealed class RequestService : IRequestService
         Hours = EngineMath.Round4(hours),
         OccurredOn = occurredOn,
         CreatedBy = createdBy,
+        Note = note,
         RuleSetVersion = RuleSetVersion,
         CreatedAt = now,
         Version = 0

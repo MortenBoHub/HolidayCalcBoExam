@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IOrgService>(sp => new OrgService(
     sp.GetRequiredService<IEmployeeRepository>(),
     sp.GetRequiredService<IWorkScheduleRepository>(),
     sp.GetRequiredService<IUserRepository>(),
+    sp.GetRequiredService<IRequestService>(),
     builder.Configuration["OrgEmailDomain"]));
 
 builder.Services.AddSingleton<IRequestService>(sp => new RequestService(

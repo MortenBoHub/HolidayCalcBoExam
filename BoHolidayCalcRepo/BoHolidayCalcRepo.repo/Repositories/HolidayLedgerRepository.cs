@@ -428,6 +428,63 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
         await db.InsertAsync(entity, token: ct);
     }
 
+    public async Task ApplyScheduleConversionAsync(
+        ScheduleConversionBatch batch,
+        CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await using var transaction = await db.BeginTransactionAsync(ct);
+
+        try
+        {
+            foreach (var update in batch.LotUpdates)
+            {
+                var affected = await db.ExecuteAsync(
+                    """
+                    UPDATE holiday_lots
+                    SET remaining_hours = @remaining, version = version + 1
+                    WHERE id = @id AND version = @expectedVersion
+                    """,
+                    new { remaining = update.NewRemainingHours, id = update.LotId, expectedVersion = update.ExpectedVersion },
+                    ct);
+
+                if (affected != 1)
+                {
+                    throw new InvalidOperationException($"Lot {update.LotId} changed while converting the schedule.");
+                }
+            }
+
+            foreach (var update in batch.RequestUpdates)
+            {
+                var affected = await db.ExecuteAsync(
+                    """
+                    UPDATE holiday_requests
+                    SET cost_hours = @costHours, version = version + 1
+                    WHERE id = @id AND version = @expectedVersion
+                    """,
+                    new { costHours = update.NewCostHours, id = update.RequestId, expectedVersion = update.ExpectedVersion },
+                    ct);
+
+                if (affected != 1)
+                {
+                    throw new InvalidOperationException($"Holiday request {update.RequestId} changed while converting the schedule.");
+                }
+            }
+
+            foreach (var entry in batch.LedgerEntries)
+            {
+                await db.InsertAsync(entry, token: ct);
+            }
+
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+    }
+
     public async Task<bool> DecideTransferAsync(
         Guid transferId,
         int expectedVersion,

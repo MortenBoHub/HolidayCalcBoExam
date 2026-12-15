@@ -43,6 +43,21 @@ public sealed class WorkScheduleRepository : IWorkScheduleRepository
                 ct);
     }
 
+    public async Task CloseFromAsync(
+        Guid employeeId,
+        DateOnly newEffectiveFrom,
+        CancellationToken ct = default)
+    {
+        var newEffectiveTo = newEffectiveFrom.AddDays(-1);
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await db.GetTable<WorkScheduleEntity>()
+            .Where(s => s.EmployeeId == employeeId
+                        && s.EffectiveFrom < newEffectiveFrom
+                        && (s.EffectiveTo == null || s.EffectiveTo >= newEffectiveFrom))
+            .Set(s => s.EffectiveTo, newEffectiveTo)
+            .UpdateAsync(ct);
+    }
+
     public async Task InsertWithDaysAsync(
         WorkScheduleEntity schedule,
         IReadOnlyList<WorkScheduleDayEntity> days,

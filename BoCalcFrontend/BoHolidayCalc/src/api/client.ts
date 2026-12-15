@@ -21,6 +21,8 @@ import type {
   RequestPreviewDto,
   TransferRequestDto,
   UserDto,
+  WorkScheduleDto,
+  WorkScheduleInput,
 } from '../types'
 
 const TOKEN_KEY = 'boholidaycalc.token'
@@ -110,6 +112,10 @@ export const holidayCalcApi = {
     call<HolidayRequestDto[]>(api.employees.getEmployeeHolidayRequests(id)),
   employeeLedger: (id: string) =>
     call<LedgerEntryDto[]>(api.employees.getEmployeeLedger(id)),
+  employeeSchedules: (id: string) =>
+    call<WorkScheduleDto[]>(api.instance.get(`/employees/${id}/schedules`)),
+  createEmployeeSchedule: (id: string, data: WorkScheduleInput) =>
+    call<WorkScheduleDto>(api.instance.post(`/employees/${id}/schedules`, data)),
   balance: () => call<BalanceDto>(api.balance.getOwnBalance()),
   projection: (asOfDate: string) =>
     call<ProjectionDto>(api.instance.get('/projection', { params: { asOfDate } })),

@@ -133,6 +133,9 @@ public sealed class LedgerEntryEntity
     [Column("created_by")]
     public Guid? CreatedBy { get; set; }
 
+    [Column("note")]
+    public string? Note { get; set; }
+
     [Column("rule_set_version"), NotNull]
     public string RuleSetVersion { get; set; } = "v1";
 
@@ -184,6 +187,7 @@ public static class LedgerEntryTypes
     public const string Cancellation = "Cancellation";
     public const string TransferOut = "TransferOut";
     public const string TransferIn = "TransferIn";
+    public const string ScheduleChangeAdjustment = "ScheduleChangeAdjustment";
 }
 
 public static class CalendarDayTypes
