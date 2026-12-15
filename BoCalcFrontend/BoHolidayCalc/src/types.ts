@@ -153,3 +153,31 @@ export interface InboxRequestDto extends HolidayRequestDto {
   employeeName: string
   departmentName: string
 }
+
+export type TransferRequestDto = {
+  id: string
+  employeeId: string
+  account: HolidayAccount
+  hours: number
+  status: string
+  writtenAgreement: boolean
+  note: string | null
+  submittedAt: string
+  decidedAt: string | null
+  decisionNote: string | null
+  isSelfApproval: boolean
+  deadlineDate: string
+  targetUsageStart: string
+  targetExpiryDate: string
+}
+
+export type SubmitTransferDto = {
+  account: HolidayAccount
+  hours: number
+  writtenAgreement: boolean
+  note?: string | null
+}
+
+export type DecideTransferDto = {
+  note?: string | null
+}

@@ -56,4 +56,20 @@ public interface IHolidayLedgerRepository
         IReadOnlyList<LedgerEntryEntity> entries,
         IReadOnlyList<LotUpdate> updates,
         CancellationToken ct = default);
+
+    Task<List<TransferRequestEntity>> GetTransfersByEmployeeAsync(Guid employeeId, CancellationToken ct = default);
+    Task<List<TransferRequestEntity>> GetPendingTransfersAsync(CancellationToken ct = default);
+    Task<TransferRequestEntity?> GetTransferByIdAsync(Guid id, CancellationToken ct = default);
+    Task InsertTransferAsync(TransferRequestEntity entity, CancellationToken ct = default);
+    Task<bool> DecideTransferAsync(
+        Guid transferId,
+        int expectedVersion,
+        string newStatus,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        DateTimeOffset decidedAt,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default);
 }

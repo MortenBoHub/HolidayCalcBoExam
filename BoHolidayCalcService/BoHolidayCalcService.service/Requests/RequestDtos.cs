@@ -78,3 +78,23 @@ public sealed record ProjectionAccountDto(
 public sealed record ProjectionDto(
     DateOnly AsOfDate,
     IReadOnlyList<ProjectionAccountDto> Accounts);
+
+public sealed record SubmitTransferDto(HolidayAccount Account, decimal Hours, bool WrittenAgreement, string? Note);
+
+public sealed record TransferRequestDto(
+    Guid Id,
+    Guid EmployeeId,
+    HolidayAccount Account,
+    decimal Hours,
+    string Status,
+    bool WrittenAgreement,
+    string? Note,
+    DateTimeOffset SubmittedAt,
+    DateTimeOffset? DecidedAt,
+    string? DecisionNote,
+    bool IsSelfApproval,
+    DateOnly DeadlineDate,
+    DateOnly TargetUsageStart,
+    DateOnly TargetExpiryDate);
+
+public sealed record DecideTransferDto(string? Note);

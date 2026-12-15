@@ -185,6 +185,57 @@ public static class RequestEndpointExtensions
             .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
             .WithName("GetEmployeeLedger");
 
+        app.MapGet("/transfers", async (
+                HttpContext context,
+                IRequestService service,
+                CancellationToken ct) =>
+            {
+                var employeeId = await GetOwnEmployeeIdAsync(context, service, ct);
+                return Results.Ok(await service.GetTransfersAsync(employeeId, ct));
+            })
+            .RequireAuthorization(AuthEndpointExtensions.EmployeePolicy)
+            .WithName("GetOwnTransfers");
+
+        app.MapGet("/transfers/pending", async (
+                IRequestService service,
+                CancellationToken ct) =>
+                Results.Ok(await service.GetPendingTransfersAsync(ct)))
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("GetPendingTransfers");
+
+        app.MapPost("/transfers", async (
+                HttpContext context,
+                SubmitTransferDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+            {
+                var employeeId = await GetOwnEmployeeIdAsync(context, service, ct);
+                var transfer = await service.SubmitTransferAsync(employeeId, GetUserId(context), request, ct);
+                return Results.Created($"/transfers/{transfer.Id}", transfer);
+            })
+            .RequireAuthorization(AuthEndpointExtensions.EmployeePolicy)
+            .WithName("SubmitTransfer");
+
+        app.MapPost("/transfers/{id:guid}/approve", async (
+                Guid id,
+                HttpContext context,
+                DecideTransferDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+                Results.Ok(await service.DecideTransferAsync(id, GetUserId(context), true, request.Note, ct)))
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("ApproveTransfer");
+
+        app.MapPost("/transfers/{id:guid}/reject", async (
+                Guid id,
+                HttpContext context,
+                DecideTransferDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+                Results.Ok(await service.DecideTransferAsync(id, GetUserId(context), false, request.Note, ct)))
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("RejectTransfer");
+
         return app;
     }
 

@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader'
 import { BalanceCard } from '../components/BalanceCard'
 import { LedgerTable } from '../components/LedgerTable'
 import { RequestList } from '../components/RequestList'
+import { TransferList } from '../components/TransferList'
 import type {
   BalanceDto,
   DepartmentDto,
@@ -53,6 +54,7 @@ export function AccountantInboxPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [pendingTransfers, setPendingTransfers] = useState<import('../types').TransferRequestDto[]>([])
 
   const loadAll = useCallback(async () => {
     try {
@@ -62,6 +64,8 @@ export function AccountantInboxPage() {
       ])
       setEmployees(employeeList)
       setDepartments(departmentList)
+      const transfers = await holidayCalcApi.pendingTransfers()
+      setPendingTransfers(transfers)
 
       const activeEmployees = employeeList.filter((employee) => employee.isActive)
       const requestLists = await Promise.all(
@@ -139,6 +143,22 @@ export function AccountantInboxPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [selectedEmployeeId, loadDetails])
+
+  async function handleTransferDecision(id: string, approve: boolean) {
+    setBusyId(id)
+    setError('')
+    try {
+      const note = approve ? 'Overf�rsel godkendt fra indbakken' : 'Overf�rsel afvist fra indbakken'
+      if (approve) await holidayCalcApi.approveTransfer(id, { note })
+      else await holidayCalcApi.rejectTransfer(id, { note })
+      await loadAll()
+      if (selectedEmployeeId) await loadDetails(selectedEmployeeId)
+    } catch (decisionError: unknown) {
+      setError(errorMessage(decisionError, 'Overf�rselsbeslutningen kunne ikke gemmes.'))
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   async function handleDecide(
     request: HolidayRequestDto,
@@ -314,6 +334,18 @@ export function AccountantInboxPage() {
               })}
             </div>
           </aside>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Afventende overf�rsler</h2>
+                <p className="panel-beskrivelse">
+                  {pendingTransfers.length === 0 ? 'Ingen afventende overf�rselsanmodninger.' : pendingTransfers.length + ' overf�rsel(er) venter p� beslutning.'}
+                </p>
+              </div>
+            </div>
+            <TransferList transfers={pendingTransfers} manager={true} busyId={busyId} onDecide={(id, approve) => void handleTransferDecision(id, approve)} />
+          </section>
 
           <section className="panel medarbejder-detaljer">
             <div className="panel-header">
