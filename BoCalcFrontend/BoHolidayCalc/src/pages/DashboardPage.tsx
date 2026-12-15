@@ -141,7 +141,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
             <h1>{manager ? 'Ferieoverblik' : 'Min ferie'}</h1>
             <p className="undertekst">
               {manager
-                ? 'Se saldi og træf beslutning om indsendte ansøgninger.'
+                ? 'Se din saldo, send ansøgninger og følg dine egne sager. Brug indbakken til at behandle andres ansøgninger.'
                 : 'Se din saldo, send ansøgninger og følg deres status.'}
             </p>
           </div>
@@ -173,7 +173,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
         <ProjectionWidget initialDate={new Date().toISOString().slice(0, 10)} />
 
         <div className="dashboard-grid">
-          {!manager && <RequestForm onSubmitted={() => void load()} />}
+          <RequestForm onSubmitted={() => void load()} />
 
           <section className="panel ansogninger">
             <div className="panel-header">
@@ -181,7 +181,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
                 <h2>Ferieansøgninger</h2>
                 <p className="panel-beskrivelse">
                   {manager
-                    ? 'Afventende ansøgninger kan godkendes eller afvises.'
+                    ? 'Dine egne ansøgninger. Afventende ansøgninger fra andre håndteres i indbakken.'
                     : 'Dine indsendte ansøgninger og deres status.'}
                 </p>
               </div>
