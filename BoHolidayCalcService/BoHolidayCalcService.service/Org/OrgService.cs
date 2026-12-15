@@ -204,7 +204,9 @@ public sealed class OrgService : IOrgService
         {
             ($"owner@{_orgEmailDomain}", "System", "Owner", "Ledelse"),
             ($"accountant@{_orgEmailDomain}", "Accountant", "Accountant", "Økonomi"),
-            ($"employee@{_orgEmailDomain}", "Employee", "Employee", "Erhverv")
+            ($"employee@{_orgEmailDomain}", "Employee", "Employee", "Erhverv"),
+            ($"employee2@{_orgEmailDomain}", "Anna", "Jensen", "Marketing"),
+            ($"employee3@{_orgEmailDomain}", "Mikkel", "Nielsen", "Projekter")
         };
 
         foreach (var (email, firstName, lastName, departmentName) in seedEmployees)

@@ -30,9 +30,18 @@ public sealed record HolidayRequestDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? DecidedAt,
     string? DecisionNote,
-    bool IsSelfApproval);
+    bool IsSelfApproval,
+    DateTimeOffset? CancellationRequestedAt,
+    string? CancellationReason,
+    DateTimeOffset? CancellationDecidedAt,
+    string? CancellationDecisionNote,
+    DateTimeOffset? CancelledAt);
 
 public sealed record DecideRequestDto(string? Note);
+
+public sealed record CancelRequestDto(string Reason);
+
+public sealed record DecideCancellationDto(string? Note);
 
 public sealed record LotDto(
     Guid Id,

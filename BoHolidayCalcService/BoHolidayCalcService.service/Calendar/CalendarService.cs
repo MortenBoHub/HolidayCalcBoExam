@@ -81,8 +81,9 @@ public sealed class CalendarService : ICalendarService
             .ThenBy(entry => entry.EmployeeId)
             .ToList();
 
+        // A cancellation request does not remove the absence until the accountant approves it.
         var approved = entries
-            .Where(entry => entry.Status == RequestStatuses.Approved)
+            .Where(entry => RequestStatuses.IsActiveBooking(entry.Status))
             .ToList();
         var pending = includePending
             ? entries.Where(entry => entry.Status == RequestStatuses.Pending).ToList()

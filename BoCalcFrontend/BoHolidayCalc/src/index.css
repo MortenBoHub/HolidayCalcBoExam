@@ -528,10 +528,48 @@ p {
   color: var(--red);
 }
 
+.status-cancellationpending {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.status-cancelled {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
 .an-soegning-note {
   margin-top: 10px;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.an-soegning-annullering,
+.an-soegning-annullering-formular {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.an-soegning-annullering p {
+  margin-top: 4px;
+}
+
+.an-soegning-annullering-formular label {
+  display: grid;
+  gap: 6px;
+}
+
+.an-soegning-annullering-formular textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 .an-soegning-handlinger {
@@ -925,10 +963,15 @@ p {
 }
 
 .inbox-emne-detaljer,
-.inbox-emne-periode {
+.inbox-emne-periode,
+.inbox-emne-begrundelse {
   margin-top: 3px;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.inbox-emne-begrundelse {
+  margin-top: 8px;
 }
 
 .inbox-grid {

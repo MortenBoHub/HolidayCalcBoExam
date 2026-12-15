@@ -4,7 +4,15 @@ Holiday time-balance system for the 3rd-semester exam (Business Esbjerg case). T
 
 ## Status
 
-In progress (Sprint 1). Walking skeleton complete: auth, organization data, pure holiday engine, request/ledger flow, React client happy path, and accountant inbox with employee ledger view.
+In progress (Sprint 2). Walking skeleton complete: auth, organization data, pure holiday engine, request/ledger flow, React client happy path, accountant inbox with employee ledger view, future projection, and the cancellation workflow below.
+
+## Cancellation workflow
+
+An approved holiday in the future can only be cancelled through a request. The employee submits a reason (`POST /requests/{id}/cancel`), which sets status `CancellationPending`; the booked absence stays visible and the hours remain consumed until an accountant decides. Approving (`POST /requests/{id}/cancel/approve`) sets `Cancelled`, writes a positive `Cancellation` ledger entry per used lot, and returns the hours. Rejecting (`POST /requests/{id}/cancel/reject`) restores status `Approved` without changing the balance. Started or past holiday cannot be cancelled, and employees can only cancel their own requests.
+
+### Decision log (excerpt)
+
+- **D22 — Cancellation states:** cancellation is modelled as `Approved → CancellationPending → Cancelled | Approved` on the existing request row, with dedicated audit columns and a `Cancellation` ledger entry. The holiday stays booked while the decision is pending, so balances, overlap checks and the team calendar keep treating it as an active booking.
 
 ## Stack
 

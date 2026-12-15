@@ -115,7 +115,9 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
         return await db.GetTable<HolidayRequestEntity>()
             .AnyAsync(
                 r => r.EmployeeId == employeeId
-                     && (r.Status == RequestStatuses.Pending || r.Status == RequestStatuses.Approved)
+                     && (r.Status == RequestStatuses.Pending
+                         || r.Status == RequestStatuses.Approved
+                         || r.Status == RequestStatuses.CancellationPending)
                      && (excludeRequestId == null || r.Id != excludeRequestId.Value)
                      && r.StartDate <= to
                      && r.EndDate >= from,
@@ -269,6 +271,115 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
                 if (lotAffected != 1)
                 {
                     throw new InvalidOperationException($"Lot {update.LotId} changed while deciding the request.");
+                }
+            }
+
+            foreach (var entry in entries)
+            {
+                await db.InsertAsync(entry, token: ct);
+            }
+
+            await transaction.CommitAsync(ct);
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+    }
+
+    public async Task<bool> SubmitCancellationAsync(
+        Guid requestId,
+        int expectedVersion,
+        string reason,
+        DateTimeOffset requestedAt,
+        CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.ExecuteAsync(
+            """
+            UPDATE holiday_requests
+            SET status = @status,
+                cancellation_requested_at = @requestedAt,
+                cancellation_reason = @reason,
+                version = version + 1
+            WHERE id = @id AND version = @expectedVersion AND status = 'Approved'
+            """,
+            new
+            {
+                status = RequestStatuses.CancellationPending,
+                requestedAt,
+                reason,
+                id = requestId,
+                expectedVersion
+            },
+            ct) == 1;
+    }
+
+    public async Task<bool> DecideCancellationAsync(
+        Guid requestId,
+        int expectedVersion,
+        string newStatus,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        DateTimeOffset decidedAt,
+        DateTimeOffset? cancelledAt,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await using var transaction = await db.BeginTransactionAsync(ct);
+
+        try
+        {
+            var affected = await db.ExecuteAsync(
+                """
+                UPDATE holiday_requests
+                SET status = @status,
+                    cancellation_decided_at = @decidedAt,
+                    cancellation_decided_by = @decidedBy,
+                    cancellation_decision_note = @note,
+                    cancellation_is_self_approval = @isSelfApproval,
+                    cancelled_at = @cancelledAt,
+                    version = version + 1
+                WHERE id = @id AND version = @expectedVersion AND status = 'CancellationPending'
+                """,
+                new
+                {
+                    status = newStatus,
+                    decidedAt,
+                    decidedBy,
+                    note,
+                    isSelfApproval,
+                    cancelledAt,
+                    id = requestId,
+                    expectedVersion
+                },
+                ct);
+
+            if (affected != 1)
+            {
+                await transaction.RollbackAsync(ct);
+                return false;
+            }
+
+            foreach (var update in updates)
+            {
+                var lotAffected = await db.ExecuteAsync(
+                    """
+                    UPDATE holiday_lots
+                    SET remaining_hours = @remaining, version = version + 1
+                    WHERE id = @id AND version = @expectedVersion
+                    """,
+                    new { remaining = update.NewRemainingHours, id = update.LotId, expectedVersion = update.ExpectedVersion },
+                    ct);
+
+                if (lotAffected != 1)
+                {
+                    throw new InvalidOperationException($"Lot {update.LotId} changed while deciding the cancellation.");
                 }
             }
 

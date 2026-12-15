@@ -38,4 +38,22 @@ public interface IHolidayLedgerRepository
         IReadOnlyList<LedgerEntryEntity> entries,
         IReadOnlyList<LotUpdate> updates,
         CancellationToken ct = default);
+    Task<bool> SubmitCancellationAsync(
+        Guid requestId,
+        int expectedVersion,
+        string reason,
+        DateTimeOffset requestedAt,
+        CancellationToken ct = default);
+    Task<bool> DecideCancellationAsync(
+        Guid requestId,
+        int expectedVersion,
+        string newStatus,
+        Guid decidedBy,
+        bool isSelfApproval,
+        string? note,
+        DateTimeOffset decidedAt,
+        DateTimeOffset? cancelledAt,
+        IReadOnlyList<LedgerEntryEntity> entries,
+        IReadOnlyList<LotUpdate> updates,
+        CancellationToken ct = default);
 }

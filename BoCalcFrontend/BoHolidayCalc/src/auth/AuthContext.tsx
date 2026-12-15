@@ -27,24 +27,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
+    const requestToken = token
 
     async function loadCurrentUser() {
-      if (!token) {
+      if (!requestToken) {
         setLoading(false)
         return
       }
 
       try {
         const current = await holidayCalcApi.me()
-        if (!cancelled) {
+        if (!cancelled && requestToken === getToken()) {
           setUser(current)
         }
       } catch {
-        if (!cancelled) {
+        // A stale validation request must not end a newer logged-in session.
+        if (!cancelled && requestToken === getToken()) {
           logout()
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && requestToken === getToken()) {
           setLoading(false)
         }
       }

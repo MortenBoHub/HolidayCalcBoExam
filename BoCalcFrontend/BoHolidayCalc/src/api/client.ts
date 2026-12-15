@@ -1,6 +1,8 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { HolidayCalcApi } from './api'
 import type {
+  CancelRequestDto,
+  DecideCancellationDto,
   DecideRequestDto,
   LoginRequest,
   PreviewRequestDto,
@@ -30,7 +32,11 @@ const api = new HolidayCalcApi<string>({
     token ? { headers: { Authorization: `Bearer ${token}` } } : {},
 })
 
-api.setSecurityData(sessionStorage.getItem(TOKEN_KEY))
+const initialToken = sessionStorage.getItem(TOKEN_KEY)
+api.setSecurityData(initialToken)
+if (initialToken) {
+  api.instance.defaults.headers.common.Authorization = `Bearer ${initialToken}`
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -49,11 +55,13 @@ export function getToken(): string | null {
 export function setToken(token: string): void {
   sessionStorage.setItem(TOKEN_KEY, token)
   api.setSecurityData(token)
+  api.instance.defaults.headers.common.Authorization = `Bearer ${token}`
 }
 
 export function clearToken(): void {
   sessionStorage.removeItem(TOKEN_KEY)
   api.setSecurityData(null)
+  delete api.instance.defaults.headers.common.Authorization
 }
 
 function problemMessage(data: unknown, fallback: string): string {
@@ -64,7 +72,10 @@ function problemMessage(data: unknown, fallback: string): string {
   return fallback
 }
 
-async function call<T>(request: Promise<AxiosResponse<unknown>>): Promise<T> {
+async function call<T>(
+  request: Promise<AxiosResponse<unknown>>,
+  requestToken: string | null = getToken(),
+): Promise<T> {
   try {
     const response = await request
     return response.data as T
@@ -73,7 +84,9 @@ async function call<T>(request: Promise<AxiosResponse<unknown>>): Promise<T> {
       const status = error.response?.status ?? 0
       const message = problemMessage(error.response?.data, error.message)
 
-      if (status === 401) {
+      // A late 401 from a request made with an old token must not log out a
+      // session that has already replaced it (e.g. after a server restart).
+      if (status === 401 && requestToken === getToken()) {
         clearToken()
         window.dispatchEvent(new Event('boholidaycalc:unauthorized'))
       }
@@ -113,4 +126,10 @@ export const holidayCalcApi = {
     call<HolidayRequestDto>(api.requests.approveHolidayRequest(id, data)),
   reject: (id: string, data: DecideRequestDto) =>
     call<HolidayRequestDto>(api.requests.rejectHolidayRequest(id, data)),
+  cancel: (id: string, data: CancelRequestDto) =>
+    call<HolidayRequestDto>(api.requests.submitCancellationRequest(id, data)),
+  approveCancellation: (id: string, data: DecideCancellationDto) =>
+    call<HolidayRequestDto>(api.requests.approveCancellationRequest(id, data)),
+  rejectCancellation: (id: string, data: DecideCancellationDto) =>
+    call<HolidayRequestDto>(api.requests.rejectCancellationRequest(id, data)),
 }

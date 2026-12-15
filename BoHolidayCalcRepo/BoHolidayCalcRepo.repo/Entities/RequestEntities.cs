@@ -78,6 +78,27 @@ public sealed class HolidayRequestEntity
     [Column("decided_at")]
     public DateTimeOffset? DecidedAt { get; set; }
 
+    [Column("cancellation_requested_at")]
+    public DateTimeOffset? CancellationRequestedAt { get; set; }
+
+    [Column("cancellation_reason")]
+    public string? CancellationReason { get; set; }
+
+    [Column("cancellation_decided_at")]
+    public DateTimeOffset? CancellationDecidedAt { get; set; }
+
+    [Column("cancellation_decided_by")]
+    public Guid? CancellationDecidedBy { get; set; }
+
+    [Column("cancellation_decision_note")]
+    public string? CancellationDecisionNote { get; set; }
+
+    [Column("cancellation_is_self_approval"), NotNull]
+    public bool CancellationIsSelfApproval { get; set; }
+
+    [Column("cancelled_at")]
+    public DateTimeOffset? CancelledAt { get; set; }
+
     [Column("version"), NotNull]
     public int Version { get; set; }
 }
@@ -146,6 +167,12 @@ public static class RequestStatuses
     public const string Pending = "Pending";
     public const string Approved = "Approved";
     public const string Rejected = "Rejected";
+    public const string CancellationPending = "CancellationPending";
+    public const string Cancelled = "Cancelled";
+
+    /// <summary>Statuses that still block the booked holiday dates.</summary>
+    public static bool IsActiveBooking(string status) =>
+        status is Approved or CancellationPending;
 }
 
 public static class LedgerEntryTypes
@@ -154,6 +181,7 @@ public static class LedgerEntryTypes
     public const string Reservation = "Reservation";
     public const string ReservationRelease = "ReservationRelease";
     public const string Usage = "Usage";
+    public const string Cancellation = "Cancellation";
 }
 
 public static class CalendarDayTypes

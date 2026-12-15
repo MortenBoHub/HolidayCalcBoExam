@@ -85,6 +85,39 @@ public static class RequestEndpointExtensions
             .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
             .WithName("RejectHolidayRequest");
 
+        app.MapPost("/requests/{id:guid}/cancel", async (
+                Guid id,
+                HttpContext context,
+                CancelRequestDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+            {
+                var employeeId = await GetOwnEmployeeIdAsync(context, service, ct);
+                return Results.Ok(await service.RequestCancellationAsync(id, employeeId, request.Reason, ct));
+            })
+            .RequireAuthorization(AuthEndpointExtensions.EmployeePolicy)
+            .WithName("SubmitCancellationRequest");
+
+        app.MapPost("/requests/{id:guid}/cancel/approve", async (
+                Guid id,
+                HttpContext context,
+                DecideCancellationDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+                Results.Ok(await service.DecideCancellationAsync(id, GetUserId(context), true, request.Note, ct)))
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("ApproveCancellationRequest");
+
+        app.MapPost("/requests/{id:guid}/cancel/reject", async (
+                Guid id,
+                HttpContext context,
+                DecideCancellationDto request,
+                IRequestService service,
+                CancellationToken ct) =>
+                Results.Ok(await service.DecideCancellationAsync(id, GetUserId(context), false, request.Note, ct)))
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("RejectCancellationRequest");
+
         app.MapGet("/balance", async (
                 HttpContext context,
                 IRequestService service,

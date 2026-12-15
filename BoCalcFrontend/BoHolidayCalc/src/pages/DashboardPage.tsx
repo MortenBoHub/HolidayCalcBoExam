@@ -26,7 +26,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
   const [requests, setRequests] = useState<HolidayRequestDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [decisionBusy, setDecisionBusy] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -56,7 +56,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
   }, [load])
 
   async function handleDecide(id: string, approve: boolean) {
-    setDecisionBusy(true)
+    setBusyId(id)
     setError('')
 
     try {
@@ -76,7 +76,50 @@ export function DashboardPage({ manager }: { manager: boolean }) {
           : 'Beslutningen kunne ikke gemmes.',
       )
     } finally {
-      setDecisionBusy(false)
+      setBusyId(null)
+    }
+  }
+
+  async function handleCancelRequest(id: string, reason: string) {
+    setBusyId(id)
+    setError('')
+
+    try {
+      await holidayCalcApi.cancel(id, { reason })
+      await load()
+    } catch (cancelError: unknown) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'Anmodningen om annullering kunne ikke sendes.',
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleCancellationDecision(id: string, approve: boolean) {
+    setBusyId(id)
+    setError('')
+
+    try {
+      const note = approve
+        ? 'Annullering godkendt i BoHolidayCalc'
+        : 'Annullering afvist i BoHolidayCalc'
+      if (approve) {
+        await holidayCalcApi.approveCancellation(id, { note })
+      } else {
+        await holidayCalcApi.rejectCancellation(id, { note })
+      }
+      await load()
+    } catch (decisionError: unknown) {
+      setError(
+        decisionError instanceof Error
+          ? decisionError.message
+          : 'Beslutningen om annullering kunne ikke gemmes.',
+      )
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -98,7 +141,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
             <h1>{manager ? 'Ferieoverblik' : 'Min ferie'}</h1>
             <p className="undertekst">
               {manager
-                ? 'Se saldi og træf beslutning om indsendte ansøgninger.'
+                ? 'Se din saldo, send ansøgninger og følg dine egne sager. Brug indbakken til at behandle andres ansøgninger.'
                 : 'Se din saldo, send ansøgninger og følg deres status.'}
             </p>
           </div>
@@ -130,7 +173,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
         <ProjectionWidget initialDate={new Date().toISOString().slice(0, 10)} />
 
         <div className="dashboard-grid">
-          {!manager && <RequestForm onSubmitted={() => void load()} />}
+          <RequestForm onSubmitted={() => void load()} />
 
           <section className="panel ansogninger">
             <div className="panel-header">
@@ -138,7 +181,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
                 <h2>Ferieansøgninger</h2>
                 <p className="panel-beskrivelse">
                   {manager
-                    ? 'Afventende ansøgninger kan godkendes eller afvises.'
+                    ? 'Dine egne ansøgninger. Afventende ansøgninger fra andre håndteres i indbakken.'
                     : 'Dine indsendte ansøgninger og deres status.'}
                 </p>
               </div>
@@ -147,8 +190,13 @@ export function DashboardPage({ manager }: { manager: boolean }) {
               requests={requests}
               manager={manager}
               onDecide={(id, approve) => void handleDecide(id, approve)}
+              onCancelRequest={(id, reason) => void handleCancelRequest(id, reason)}
+              onDecideCancellation={(id, approve) =>
+                void handleCancellationDecision(id, approve)
+              }
+              busyId={busyId}
             />
-            {decisionBusy && <p className="spinner-tekst">Gemmer beslutning…</p>}
+            {busyId && <p className="spinner-tekst">Gemmer ændring…</p>}
           </section>
         </div>
       </main>

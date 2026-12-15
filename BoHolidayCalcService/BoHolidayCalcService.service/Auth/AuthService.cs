@@ -60,7 +60,9 @@ public sealed class AuthService : IAuthService
         {
             ($"owner@{_orgEmailDomain}", "System Owner", UserRoles.SystemOwner),
             ($"accountant@{_orgEmailDomain}", "Accountant", UserRoles.Accountant),
-            ($"employee@{_orgEmailDomain}", "Employee", UserRoles.Employee)
+            ($"employee@{_orgEmailDomain}", "Employee", UserRoles.Employee),
+            ($"employee2@{_orgEmailDomain}", "Employee 2", UserRoles.Employee),
+            ($"employee3@{_orgEmailDomain}", "Employee 3", UserRoles.Employee)
         };
 
         foreach (var (email, displayName, role) in seedUsers)
