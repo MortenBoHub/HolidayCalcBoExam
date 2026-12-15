@@ -15,6 +15,21 @@ jobs:
     name: API build and test
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: boholidaycalc
+          POSTGRES_USER: boholidaycalc
+          POSTGRES_PASSWORD: boholidaycalc
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U boholidaycalc -d boholidaycalc"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,7 +45,30 @@ jobs:
       - name: Build
         run: dotnet build BoHolidayCalc.sln -c Release --no-restore
 
+      - name: Apply migrations and seed
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Default: Host=localhost;Port=5433;Database=boholidaycalc;Username=boholidaycalc;Password=boholidaycalc
+        run: |
+          dotnet run --project BoHolidayCalcAPI/BoHolidayCalcAPI.API/BoHolidayCalcAPI.API.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5234 &
+          APP_PID=$!
+          for i in {1..30}; do
+            if curl -sf http://127.0.0.1:5234/health > /dev/null; then
+              echo "API started and migrations applied."
+              kill $APP_PID || true
+              wait $APP_PID || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy in time."
+          kill $APP_PID || true
+          wait $APP_PID || true
+          exit 1
+
       - name: Test
+        env:
+          HOLIDAYCALC_DB: Host=localhost;Port=5433;Database=boholidaycalc;Username=boholidaycalc;Password=boholidaycalc
         run: dotnet test BoHolidayCalc.sln -c Release --no-build
 
   web:
