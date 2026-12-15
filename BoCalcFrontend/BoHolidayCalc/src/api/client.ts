@@ -15,6 +15,7 @@ import type {
   HolidayRequestDto,
   LedgerEntryDto,
   LoginResponse,
+  ProjectionDto,
   RequestPreviewDto,
   UserDto,
 } from '../types'
@@ -96,6 +97,10 @@ export const holidayCalcApi = {
   employeeLedger: (id: string) =>
     call<LedgerEntryDto[]>(api.employees.getEmployeeLedger(id)),
   balance: () => call<BalanceDto>(api.balance.getOwnBalance()),
+  projection: (asOfDate: string) =>
+    call<ProjectionDto>(api.instance.get('/projection', { params: { asOfDate } })),
+  employeeProjection: (id: string, asOfDate: string) =>
+    call<ProjectionDto>(api.instance.get(`/employees/${id}/projection`, { params: { asOfDate } })),
   requests: () => call<HolidayRequestDto[]>(api.requests.getOwnHolidayRequests()),
   ledger: () => call<LedgerEntryDto[]>(api.ledger.getOwnLedger()),
   calendar: (year: number, mode: CalendarMode) =>

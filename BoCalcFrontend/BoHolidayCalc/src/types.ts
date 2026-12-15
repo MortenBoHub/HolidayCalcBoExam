@@ -47,6 +47,20 @@ export interface BalanceDto {
   lots: LotDto[]
 }
 
+export interface ProjectionAccountDto {
+  account: HolidayAccount
+  asOfDate: string
+  currentHours: number
+  projectedHours: number
+  dayEquivalent: number
+  maxConsecutiveWorkingDays: number
+}
+
+export interface ProjectionDto {
+  asOfDate: string
+  accounts: ProjectionAccountDto[]
+}
+
 export interface RequestPreviewDto {
   costHours: number
   workingDays: number
