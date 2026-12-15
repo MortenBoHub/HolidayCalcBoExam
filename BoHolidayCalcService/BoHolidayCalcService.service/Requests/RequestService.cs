@@ -203,7 +203,9 @@ public sealed class RequestService : IRequestService
     {
         await EnsureAccrualsThroughAsync(employeeId, _clock.Today, ct);
         var lots = await _ledger.GetLotsByEmployeeAsync(employeeId, ct);
-        var hours = BalanceEngine.CurrentBalance(lots.Select(ToEngineLot));
+        var todayMonth = new DateOnly(_clock.Today.Year, _clock.Today.Month, 1);
+        var currentLots = lots.Where(l => l.EarnedMonth <= todayMonth).ToArray();
+        var hours = BalanceEngine.CurrentBalance(currentLots.Select(ToEngineLot));
 
         return new BalanceDto(
             hours,
