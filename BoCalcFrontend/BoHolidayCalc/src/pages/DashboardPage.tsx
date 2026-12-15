@@ -3,6 +3,7 @@ import { HolidayAccount } from '../api/api'
 import { holidayCalcApi } from '../api/client'
 import { AppHeader } from '../components/AppHeader'
 import { BalanceCard } from '../components/BalanceCard'
+import { ProjectionWidget } from '../components/ProjectionWidget'
 import { RequestForm } from '../components/RequestForm'
 import { RequestList } from '../components/RequestList'
 import type { BalanceDto, HolidayRequestDto } from '../types'
@@ -125,6 +126,8 @@ export function DashboardPage({ manager }: { manager: boolean }) {
             />
           </div>
         </section>
+
+        <ProjectionWidget initialDate={new Date().toISOString().slice(0, 10)} />
 
         <div className="dashboard-grid">
           {!manager && <RequestForm onSubmitted={() => void load()} />}

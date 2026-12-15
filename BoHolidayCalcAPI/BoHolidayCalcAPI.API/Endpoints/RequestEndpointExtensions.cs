@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using BoHolidayCalcAPI.API.Auth;
 using BoHolidayCalcService.service.Common;
+using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Requests;
 
 namespace BoHolidayCalcAPI.API.Endpoints;
@@ -102,6 +103,35 @@ public static class RequestEndpointExtensions
                 Results.Ok(await service.GetBalanceAsync(employeeId, ct)))
             .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
             .WithName("GetEmployeeBalance");
+
+        app.MapGet("/projection", async (
+                HttpContext context,
+                DateOnly? asOfDate,
+                DateOnly? date,
+                IRequestService service,
+                IClock clock,
+                CancellationToken ct) =>
+            {
+                var employeeId = await GetOwnEmployeeIdAsync(context, service, ct);
+                var effectiveDate = asOfDate ?? date ?? clock.Today;
+                return Results.Ok(await service.GetProjectionAsync(employeeId, effectiveDate, ct));
+            })
+            .RequireAuthorization(AuthEndpointExtensions.EmployeePolicy)
+            .WithName("GetOwnProjection");
+
+        app.MapGet("/employees/{employeeId:guid}/projection", async (
+                Guid employeeId,
+                DateOnly? asOfDate,
+                DateOnly? date,
+                IRequestService service,
+                IClock clock,
+                CancellationToken ct) =>
+            {
+                var effectiveDate = asOfDate ?? date ?? clock.Today;
+                return Results.Ok(await service.GetProjectionAsync(employeeId, effectiveDate, ct));
+            })
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("GetEmployeeProjection");
 
         app.MapGet("/ledger", async (
                 HttpContext context,

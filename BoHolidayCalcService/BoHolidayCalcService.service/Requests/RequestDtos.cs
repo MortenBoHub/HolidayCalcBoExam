@@ -57,3 +57,15 @@ public sealed record LedgerEntryDto(
     decimal Hours,
     DateOnly OccurredOn,
     DateTimeOffset CreatedAt);
+
+public sealed record ProjectionAccountDto(
+    HolidayAccount Account,
+    DateOnly AsOfDate,
+    decimal CurrentHours,
+    decimal ProjectedHours,
+    decimal DayEquivalent,
+    int MaxConsecutiveWorkingDays);
+
+public sealed record ProjectionDto(
+    DateOnly AsOfDate,
+    IReadOnlyList<ProjectionAccountDto> Accounts);

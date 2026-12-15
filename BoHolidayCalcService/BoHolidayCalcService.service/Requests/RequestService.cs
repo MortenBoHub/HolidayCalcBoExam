@@ -17,6 +17,7 @@ public interface IRequestService
     Task<HolidayRequestDto> RejectAsync(Guid requestId, Guid decidedByUserId, string? note, CancellationToken ct = default);
     Task<List<HolidayRequestDto>> GetRequestsAsync(Guid employeeId, CancellationToken ct = default);
     Task<BalanceDto> GetBalanceAsync(Guid employeeId, CancellationToken ct = default);
+    Task<ProjectionDto> GetProjectionAsync(Guid employeeId, DateOnly asOfDate, CancellationToken ct = default);
     Task<List<LedgerEntryDto>> GetLedgerAsync(Guid employeeId, CancellationToken ct = default);
 }
 
@@ -202,7 +203,9 @@ public sealed class RequestService : IRequestService
     {
         await EnsureAccrualsThroughAsync(employeeId, _clock.Today, ct);
         var lots = await _ledger.GetLotsByEmployeeAsync(employeeId, ct);
-        var hours = BalanceEngine.CurrentBalance(lots.Select(ToEngineLot));
+        var todayMonth = new DateOnly(_clock.Today.Year, _clock.Today.Month, 1);
+        var currentLots = lots.Where(l => l.EarnedMonth <= todayMonth).ToArray();
+        var hours = BalanceEngine.CurrentBalance(currentLots.Select(ToEngineLot));
 
         return new BalanceDto(
             hours,
@@ -215,6 +218,58 @@ public sealed class RequestService : IRequestService
                 l.ExpiryDate,
                 l.InitialHours,
                 l.RemainingHours)).ToArray());
+    }
+
+    public async Task<ProjectionDto> GetProjectionAsync(Guid employeeId, DateOnly asOfDate, CancellationToken ct = default)
+    {
+        var employee = await _employees.GetByIdAsync(employeeId, ct)
+                       ?? throw new AppErrorException(404, $"Employee {employeeId} not found.");
+
+        var schedules = await GetScheduleRulesAsync(employeeId, ct);
+        var results = new List<ProjectionAccountDto>();
+
+        foreach (var account in new[] { HolidayAccount.Weeks1To5, HolidayAccount.Week6 })
+        {
+            var deadline = account == HolidayAccount.Weeks1To5
+                ? new DateOnly(HolidayYearStartYear(asOfDate) + 1, 8, 31)
+                : new DateOnly(asOfDate.Year, 12, 31);
+
+            await EnsureAccrualsThroughAsync(employeeId, deadline > asOfDate ? deadline : asOfDate, ct);
+
+            var accountCode = AccountCode(account);
+            var lotEntities = (await _ledger.GetLotsByEmployeeAsync(employeeId, ct))
+                .Where(l => l.Account == accountCode)
+                .ToArray();
+            var lots = lotEntities.Select(ToEngineLot).ToArray();
+            var todayMonth = new DateOnly(_clock.Today.Year, _clock.Today.Month, 1);
+            var asOfMonth = new DateOnly(asOfDate.Year, asOfDate.Month, 1);
+            var currentHours = BalanceEngine.CurrentBalance(lots.Where(l => l.EarnedMonth <= todayMonth));
+
+            var futureAccruals = lots
+                .Where(l => l.EarnedMonth > todayMonth && l.EarnedMonth <= asOfMonth)
+                .Select(l => new AccrualEntry(l.EarnedMonth, l.InitialHours, account));
+
+            var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
+            var futureUsage = existingRequests
+                .Where(r => r.Account == accountCode
+                            && r.Status == RequestStatuses.Approved
+                            && r.StartDate > _clock.Today
+                            && r.StartDate <= asOfDate
+                            && r.EndDate <= deadline)
+                .Select(r => r.CostHours);
+
+            var expiries = lots
+                .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate <= asOfDate)
+                .Select(l => l.RemainingHours);
+
+            var hoursPerDay = GetHoursPerDay(asOfDate, schedules);
+            var projected = BalanceEngine.Project(currentHours, futureAccruals, futureUsage, expiries, hoursPerDay);
+
+            var maxDays = await CalculateMaxWorkingDaysAsync(employeeId, account, asOfDate, schedules, ct);
+            results.Add(new ProjectionAccountDto(account, asOfDate, projected.CurrentHours, projected.ProjectedHours, projected.DayEquivalent, maxDays));
+        }
+
+        return new ProjectionDto(asOfDate, results);
     }
 
     public async Task<List<LedgerEntryDto>> GetLedgerAsync(Guid employeeId, CancellationToken ct = default)
@@ -362,7 +417,11 @@ public sealed class RequestService : IRequestService
             violations.Add("Past dates cannot be requested.");
         }
 
-        await EnsureAccrualsThroughAsync(employeeId, to, ct);
+        var deadline = account == HolidayAccount.Weeks1To5
+            ? new DateOnly(HolidayYearStartYear(from) + 1, 8, 31)
+            : new DateOnly(from.Year, 12, 31);
+
+        await EnsureAccrualsThroughAsync(employeeId, deadline > to ? deadline : to, ct);
 
         var accountCode = AccountCode(account);
         var lotEntities = (await _ledger.GetLotsByEmployeeAsync(employeeId, ct))
@@ -415,9 +474,6 @@ public sealed class RequestService : IRequestService
             }
         }
 
-        var deadline = account == HolidayAccount.Weeks1To5
-            ? new DateOnly(HolidayYearStartYear(from) + 1, 8, 31)
-            : new DateOnly(from.Year, 12, 31);
         var deadlineMonth = new DateOnly(deadline.Year, deadline.Month, 1);
 
         var futureAccruals = lots
@@ -580,6 +636,96 @@ public sealed class RequestService : IRequestService
         }
 
         return result;
+    }
+
+    private async Task<int> CalculateMaxWorkingDaysAsync(
+        Guid employeeId,
+        HolidayAccount account,
+        DateOnly asOfDate,
+        IReadOnlyList<WorkScheduleRule> schedules,
+        CancellationToken ct)
+    {
+        var deadline = account == HolidayAccount.Weeks1To5
+            ? new DateOnly(HolidayYearStartYear(asOfDate) + 1, 8, 31)
+            : new DateOnly(asOfDate.Year, 12, 31);
+
+        await EnsureAccrualsThroughAsync(employeeId, deadline > asOfDate ? deadline : asOfDate, ct);
+
+        var accountCode = AccountCode(account);
+        var lotEntities = (await _ledger.GetLotsByEmployeeAsync(employeeId, ct))
+            .Where(l => l.Account == accountCode)
+            .ToArray();
+        var lots = lotEntities.Select(ToEngineLot).ToArray();
+        var todayMonth = new DateOnly(_clock.Today.Year, _clock.Today.Month, 1);
+        var balanceBefore = BalanceEngine.CurrentBalance(lots.Where(l => l.EarnedMonth <= todayMonth));
+
+        var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
+        var approvedFuture = existingRequests
+            .Where(r => r.Account == accountCode
+                        && r.Status == RequestStatuses.Approved
+                        && r.StartDate > _clock.Today
+                        && r.EndDate <= deadline)
+            .ToList();
+
+        var hasOverlap = approvedFuture.Any(r => r.StartDate <= asOfDate && r.EndDate >= asOfDate);
+
+        var maxDays = 0;
+        var accumulatedCost = 0m;
+
+        // Scan forward up to deadline (or 366 days) to find max contiguous working days from asOfDate.
+        var limit = deadline < asOfDate.AddDays(366) ? deadline : asOfDate.AddDays(366);
+        for (var day = asOfDate; day <= limit; day = day.AddDays(1))
+        {
+            if (hasOverlap && approvedFuture.Any(r => r.StartDate <= day && r.EndDate >= day))
+            {
+                break;
+            }
+
+            var dayCost = DayCostEngine.CostForDate(day, schedules, Array.Empty<CalendarDay>());
+            if (dayCost <= 0)
+            {
+                continue;
+            }
+
+            var tentativeCost = accumulatedCost + dayCost;
+            var consumption = ConsumptionEngine.Consume(lots, account, day, tentativeCost);
+            var hoursPerDay = GetHoursPerDay(day, schedules);
+            var unallocated = consumption.UnallocatedHours;
+            if (unallocated > 0)
+            {
+                if (account == HolidayAccount.Week6)
+                {
+                    break;
+                }
+
+                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay);
+                if (unallocated > maxDebt)
+                {
+                    break;
+                }
+            }
+
+            var deadlineMonth = new DateOnly(deadline.Year, deadline.Month, 1);
+            var futureAccruals = lots
+                .Where(l => l.EarnedMonth > todayMonth && l.EarnedMonth <= deadlineMonth)
+                .Select(l => new AccrualEntry(l.EarnedMonth, l.InitialHours, account));
+            var futureUsage = approvedFuture
+                .Select(r => r.CostHours)
+                .Concat([tentativeCost]);
+            var expiries = lots
+                .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate <= deadline)
+                .Select(l => l.RemainingHours);
+            var projected = BalanceEngine.Project(balanceBefore, futureAccruals, futureUsage, expiries, hoursPerDay).ProjectedHours;
+            if (projected < 0)
+            {
+                break;
+            }
+
+            accumulatedCost = tentativeCost;
+            maxDays++;
+        }
+
+        return maxDays;
     }
 
     private async Task<IReadOnlyList<CalendarDay>> GetCalendarAsync(DateOnly from, DateOnly to, CancellationToken ct)
