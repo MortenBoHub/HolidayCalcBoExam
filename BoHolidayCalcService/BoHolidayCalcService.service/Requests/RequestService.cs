@@ -490,7 +490,7 @@ public sealed class RequestService : IRequestService
             .Concat([cost.TotalHours]);
 
         var expiries = lots
-            .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate <= deadline)
+            .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate < deadline)
             .Select(l => l.RemainingHours);
 
         var projected = BalanceEngine.Project(
@@ -713,7 +713,7 @@ public sealed class RequestService : IRequestService
                 .Select(r => r.CostHours)
                 .Concat([tentativeCost]);
             var expiries = lots
-                .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate <= deadline)
+                .Where(l => l.ExpiryDate > _clock.Today && l.ExpiryDate < deadline)
                 .Select(l => l.RemainingHours);
             var projected = BalanceEngine.Project(balanceBefore, futureAccruals, futureUsage, expiries, hoursPerDay).ProjectedHours;
             if (projected < 0)
