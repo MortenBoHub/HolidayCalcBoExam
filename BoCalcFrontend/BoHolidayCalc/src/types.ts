@@ -99,6 +99,29 @@ export interface LedgerEntryDto {
   hours: number
   occurredOn: string
   createdAt: string
+  note: string | null
+}
+
+export interface WorkScheduleDayDto {
+  weekday: number
+  startTime: string
+  endTime: string
+}
+
+export interface WorkScheduleDto {
+  id: string
+  employeeId: string
+  effectiveFrom: string
+  effectiveTo: string | null
+  label: string
+  days: WorkScheduleDayDto[]
+}
+
+export interface WorkScheduleInput {
+  effectiveFrom: string
+  effectiveTo: string | null
+  label: string
+  days: WorkScheduleDayDto[]
 }
 
 export type CalendarMode = 'HolidayYear' | 'CalendarYear'

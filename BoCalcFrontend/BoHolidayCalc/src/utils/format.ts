@@ -67,6 +67,9 @@ export function entryTypeLabel(entryType: string): string {
       return 'Overf�rsel ud'
     case 'TransferIn':
       return 'Overf�rsel ind'
+    case 'ScheduleChangeAdjustment':
+      return 'Arbejdsplansændring'
+
     default:
       return entryType
   }

@@ -72,4 +72,6 @@ public interface IHolidayLedgerRepository
         IReadOnlyList<LedgerEntryEntity> entries,
         IReadOnlyList<LotUpdate> updates,
         CancellationToken ct = default);
+
+    Task ApplyScheduleConversionAsync(ScheduleConversionBatch batch, CancellationToken ct = default);
 }

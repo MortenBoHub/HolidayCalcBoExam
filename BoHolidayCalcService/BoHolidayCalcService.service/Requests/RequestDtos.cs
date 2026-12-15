@@ -65,7 +65,8 @@ public sealed record LedgerEntryDto(
     string EntryType,
     decimal Hours,
     DateOnly OccurredOn,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? Note);
 
 public sealed record ProjectionAccountDto(
     HolidayAccount Account,
@@ -98,3 +99,11 @@ public sealed record TransferRequestDto(
     DateOnly TargetExpiryDate);
 
 public sealed record DecideTransferDto(string? Note);
+
+public sealed record ScheduleConversionDto(
+    Guid EmployeeId,
+    DateOnly EffectiveFrom,
+    decimal OldHoursPerDay,
+    decimal NewHoursPerDay,
+    int LotsConverted,
+    int RequestsRecosted);

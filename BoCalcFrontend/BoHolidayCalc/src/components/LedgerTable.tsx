@@ -22,6 +22,7 @@ export function LedgerTable({ entries }: { entries: LedgerEntryDto[] }) {
             <th>Type</th>
             <th className="tal">Timer</th>
             <th>Ansøgning</th>
+            <th>Note</th>
           </tr>
         </thead>
         <tbody>
@@ -36,6 +37,7 @@ export function LedgerTable({ entries }: { entries: LedgerEntryDto[] }) {
               </td>
               <td className="tal">{formatDecimal(entry.hours)}</td>
               <td>{entry.requestId ? 'Ja' : 'Nej'}</td>
+              <td>{entry.note ?? '-'}</td>
             </tr>
           ))}
         </tbody>

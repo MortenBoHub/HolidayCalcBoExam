@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader'
 import { BalanceCard } from '../components/BalanceCard'
 import { LedgerTable } from '../components/LedgerTable'
 import { RequestList } from '../components/RequestList'
+import { ScheduleChangeForm } from '../components/ScheduleChangeForm'
 import { TransferList } from '../components/TransferList'
 import type {
   BalanceDto,
@@ -54,6 +55,7 @@ export function AccountantInboxPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [scheduleBusy, setScheduleBusy] = useState(false)
   const [pendingTransfers, setPendingTransfers] = useState<import('../types').TransferRequestDto[]>([])
 
   const loadAll = useCallback(async () => {
@@ -143,6 +145,23 @@ export function AccountantInboxPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [selectedEmployeeId, loadDetails])
+
+  async function handleScheduleChange(input: import('../types').WorkScheduleInput) {
+    if (!selectedEmployeeId) {
+      return
+    }
+    setScheduleBusy(true)
+    try {
+      await holidayCalcApi.createEmployeeSchedule(selectedEmployeeId, input)
+      await loadDetails(selectedEmployeeId)
+      await loadAll()
+      setError('')
+    } catch (scheduleError: unknown) {
+      setError(errorMessage(scheduleError, 'Arbejdsplanen kunne ikke opdateres.'))
+    } finally {
+      setScheduleBusy(false)
+    }
+  }
 
   async function handleTransferDecision(id: string, approve: boolean) {
     setBusyId(id)
@@ -400,6 +419,11 @@ export function AccountantInboxPage() {
                     }}
                     busyId={busyId}
                   />
+                </div>
+
+                <div className="detalj-sektion">
+                  <h3>Arbejdsplan</h3>
+                  <ScheduleChangeForm busy={scheduleBusy} onSubmit={(input) => void handleScheduleChange(input)} />
                 </div>
 
                 <div className="detalj-sektion">

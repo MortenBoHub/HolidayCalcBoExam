@@ -11,4 +11,5 @@ public interface IWorkScheduleRepository
         WorkScheduleEntity schedule,
         IReadOnlyList<WorkScheduleDayEntity> days,
         CancellationToken ct = default);
+    Task CloseFromAsync(Guid employeeId, DateOnly newEffectiveFrom, CancellationToken ct = default);
 }
