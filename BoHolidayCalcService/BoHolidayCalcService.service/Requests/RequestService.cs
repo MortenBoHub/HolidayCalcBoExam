@@ -15,6 +15,8 @@ public interface IRequestService
     Task<HolidayRequestDto> SubmitAsync(Guid employeeId, Guid submittedByUserId, SubmitRequestDto request, CancellationToken ct = default);
     Task<HolidayRequestDto> ApproveAsync(Guid requestId, Guid decidedByUserId, string? note, CancellationToken ct = default);
     Task<HolidayRequestDto> RejectAsync(Guid requestId, Guid decidedByUserId, string? note, CancellationToken ct = default);
+    Task<HolidayRequestDto> RequestCancellationAsync(Guid requestId, Guid employeeId, string reason, CancellationToken ct = default);
+    Task<HolidayRequestDto> DecideCancellationAsync(Guid requestId, Guid decidedByUserId, bool approve, string? note, CancellationToken ct = default);
     Task<List<HolidayRequestDto>> GetRequestsAsync(Guid employeeId, CancellationToken ct = default);
     Task<BalanceDto> GetBalanceAsync(Guid employeeId, CancellationToken ct = default);
     Task<ProjectionDto> GetProjectionAsync(Guid employeeId, DateOnly asOfDate, CancellationToken ct = default);
@@ -193,6 +195,139 @@ public sealed class RequestService : IRequestService
         return await DecideAsync(requestId, decidedByUserId, RequestStatuses.Rejected, note, ct);
     }
 
+    public async Task<HolidayRequestDto> RequestCancellationAsync(
+        Guid requestId,
+        Guid employeeId,
+        string reason,
+        CancellationToken ct = default)
+    {
+        var request = await _ledger.GetByIdAsync(requestId, ct)
+                      ?? throw new AppErrorException(404, $"Holiday request {requestId} not found.");
+
+        if (request.EmployeeId != employeeId)
+        {
+            throw new AppErrorException(403, "You can only request cancellation of your own holiday.");
+        }
+
+        if (request.Status == RequestStatuses.CancellationPending)
+        {
+            throw new AppErrorException(409, "A cancellation request is already pending.");
+        }
+
+        if (request.Status != RequestStatuses.Approved)
+        {
+            throw new AppErrorException(409, "Only approved holiday can be cancelled.");
+        }
+
+        if (request.StartDate <= _clock.Today)
+        {
+            throw new AppErrorException(409, "Holiday that has started cannot be cancelled.");
+        }
+
+        var trimmedReason = reason?.Trim() ?? string.Empty;
+        if (trimmedReason.Length == 0)
+        {
+            throw new AppErrorException(400, "A cancellation reason is required.");
+        }
+
+        var updated = await _ledger.SubmitCancellationAsync(
+            requestId,
+            request.Version,
+            trimmedReason,
+            DateTimeOffset.UtcNow,
+            ct);
+
+        if (!updated)
+        {
+            throw new AppErrorException(409, "Holiday request changed while requesting cancellation.");
+        }
+
+        return ToDto(await _ledger.GetByIdAsync(requestId, ct)
+                     ?? throw new AppErrorException(404, $"Holiday request {requestId} not found."));
+    }
+
+    public async Task<HolidayRequestDto> DecideCancellationAsync(
+        Guid requestId,
+        Guid decidedByUserId,
+        bool approve,
+        string? note,
+        CancellationToken ct = default)
+    {
+        var request = await _ledger.GetByIdAsync(requestId, ct)
+                      ?? throw new AppErrorException(404, $"Holiday request {requestId} not found.");
+
+        if (request.Status != RequestStatuses.CancellationPending)
+        {
+            throw new AppErrorException(409, "There is no pending cancellation request for this holiday.");
+        }
+
+        var decider = await _users.GetByIdAsync(decidedByUserId, ct)
+                      ?? throw new AppErrorException(403, "Decision maker not found.");
+        var isSelfApproval = decider.EmployeeId == request.EmployeeId;
+        var now = DateTimeOffset.UtcNow;
+
+        var entries = new List<LedgerEntryEntity>();
+        var lotUpdates = new List<LotUpdate>();
+
+        if (approve)
+        {
+            var usageByLot = (await _ledger.GetLedgerByRequestAsync(requestId, ct))
+                .Where(e => e.EntryType == LedgerEntryTypes.Usage && e.LotId is not null)
+                .GroupBy(e => e.LotId!.Value)
+                // Usage entries are stored as negative hours; cancellation returns the positive amount.
+                .ToDictionary(g => g.Key, g => -g.Sum(e => e.Hours));
+            var lots = await _ledger.GetLotsByEmployeeAsync(request.EmployeeId, ct);
+
+            foreach (var (lotId, hours) in usageByLot)
+            {
+                var lot = lots.FirstOrDefault(l => l.Id == lotId)
+                          ?? throw new AppErrorException(409, "Holiday lot for the cancellation is missing.");
+
+                entries.Add(CreateLedgerEntry(
+                    request.EmployeeId,
+                    requestId,
+                    lotId,
+                    ParseAccount(request.Account),
+                    LedgerEntryTypes.Cancellation,
+                    hours,
+                    request.StartDate,
+                    decidedByUserId,
+                    now));
+                lotUpdates.Add(new LotUpdate(lotId, lot.Version, EngineMath.Round4(lot.RemainingHours + hours)));
+            }
+        }
+
+        var newStatus = approve ? RequestStatuses.Cancelled : RequestStatuses.Approved;
+        bool updated;
+        try
+        {
+            updated = await _ledger.DecideCancellationAsync(
+                requestId,
+                request.Version,
+                newStatus,
+                decidedByUserId,
+                isSelfApproval,
+                note,
+                now,
+                approve ? now : null,
+                entries,
+                lotUpdates,
+                ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new AppErrorException(409, ex.Message);
+        }
+
+        if (!updated)
+        {
+            throw new AppErrorException(409, "Cancellation request changed while being decided.");
+        }
+
+        return ToDto(await _ledger.GetByIdAsync(requestId, ct)
+                     ?? throw new AppErrorException(404, $"Holiday request {requestId} not found."));
+    }
+
     public async Task<List<HolidayRequestDto>> GetRequestsAsync(Guid employeeId, CancellationToken ct = default)
     {
         var requests = await _ledger.GetByEmployeeAsync(employeeId, ct);
@@ -252,7 +387,7 @@ public sealed class RequestService : IRequestService
             var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
             var futureUsage = existingRequests
                 .Where(r => r.Account == accountCode
-                            && r.Status == RequestStatuses.Approved
+                            && RequestStatuses.IsActiveBooking(r.Status)
                             && r.StartDate > _clock.Today
                             && r.StartDate <= asOfDate
                             && r.EndDate <= deadline)
@@ -377,18 +512,8 @@ public sealed class RequestService : IRequestService
             throw new AppErrorException(409, "Holiday request changed while being decided.");
         }
 
-        return new HolidayRequestDto(
-            request.Id,
-            request.EmployeeId,
-            ParseAccount(request.Account),
-            request.StartDate,
-            request.EndDate,
-            request.CostHours,
-            newStatus,
-            request.CreatedAt,
-            now,
-            note,
-            isSelfApproval);
+        return ToDto(await _ledger.GetByIdAsync(requestId, ct)
+                     ?? throw new AppErrorException(404, $"Holiday request {requestId} not found."));
     }
 
     private async Task<Evaluation> EvaluateAsync(
@@ -483,7 +608,7 @@ public sealed class RequestService : IRequestService
         var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
         var futureUsage = existingRequests
             .Where(r => r.Account == accountCode
-                        && r.Status == RequestStatuses.Approved
+                        && RequestStatuses.IsActiveBooking(r.Status)
                         && r.StartDate > _clock.Today
                         && r.EndDate <= deadline)
             .Select(r => r.CostHours)
@@ -662,7 +787,7 @@ public sealed class RequestService : IRequestService
         var existingRequests = await _ledger.GetByEmployeeAsync(employeeId, ct);
         var approvedFuture = existingRequests
             .Where(r => r.Account == accountCode
-                        && r.Status == RequestStatuses.Approved
+                        && RequestStatuses.IsActiveBooking(r.Status)
                         && r.StartDate > _clock.Today
                         && r.EndDate <= deadline)
             .ToList();
@@ -800,7 +925,12 @@ public sealed class RequestService : IRequestService
         r.CreatedAt,
         r.DecidedAt,
         r.DecisionNote,
-        r.IsSelfApproval);
+        r.IsSelfApproval,
+        r.CancellationRequestedAt,
+        r.CancellationReason,
+        r.CancellationDecidedAt,
+        r.CancellationDecisionNote,
+        r.CancelledAt);
 
     private sealed record Evaluation(
         EmployeeEntity Employee,

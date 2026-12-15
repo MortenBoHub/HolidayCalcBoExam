@@ -83,6 +83,11 @@ export interface HolidayRequestDto {
   decidedAt: string | null
   decisionNote: string | null
   isSelfApproval: boolean
+  cancellationRequestedAt: string | null
+  cancellationReason: string | null
+  cancellationDecidedAt: string | null
+  cancellationDecisionNote: string | null
+  cancelledAt: string | null
 }
 
 export interface LedgerEntryDto {

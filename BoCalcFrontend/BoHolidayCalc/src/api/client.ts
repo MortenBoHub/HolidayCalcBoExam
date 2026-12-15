@@ -1,6 +1,8 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { HolidayCalcApi } from './api'
 import type {
+  CancelRequestDto,
+  DecideCancellationDto,
   DecideRequestDto,
   LoginRequest,
   PreviewRequestDto,
@@ -113,4 +115,10 @@ export const holidayCalcApi = {
     call<HolidayRequestDto>(api.requests.approveHolidayRequest(id, data)),
   reject: (id: string, data: DecideRequestDto) =>
     call<HolidayRequestDto>(api.requests.rejectHolidayRequest(id, data)),
+  cancel: (id: string, data: CancelRequestDto) =>
+    call<HolidayRequestDto>(api.requests.submitCancellationRequest(id, data)),
+  approveCancellation: (id: string, data: DecideCancellationDto) =>
+    call<HolidayRequestDto>(api.requests.approveCancellationRequest(id, data)),
+  rejectCancellation: (id: string, data: DecideCancellationDto) =>
+    call<HolidayRequestDto>(api.requests.rejectCancellationRequest(id, data)),
 }

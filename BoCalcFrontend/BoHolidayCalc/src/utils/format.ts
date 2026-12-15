@@ -38,6 +38,10 @@ export function statusLabel(status: string): string {
       return 'Godkendt'
     case 'Rejected':
       return 'Afvist'
+    case 'CancellationPending':
+      return 'Annullering afventer'
+    case 'Cancelled':
+      return 'Annulleret'
     default:
       return status
   }
@@ -57,6 +61,8 @@ export function entryTypeLabel(entryType: string): string {
       return 'Reservation frigivet'
     case 'Usage':
       return 'Forbrug'
+    case 'Cancellation':
+      return 'Annullering'
     default:
       return entryType
   }

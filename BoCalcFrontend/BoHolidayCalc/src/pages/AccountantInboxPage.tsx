@@ -76,7 +76,11 @@ export function AccountantInboxPage() {
 
       const pending = requestLists
         .flat()
-        .filter((request) => request.status === 'Pending')
+        .filter(
+          (request) =>
+            request.status === 'Pending' ||
+            request.status === 'CancellationPending',
+        )
         .map((request) => {
           const employee = employeeById.get(request.employeeId)
           return {
@@ -144,10 +148,22 @@ export function AccountantInboxPage() {
     setError('')
 
     try {
-      const note = approve
-        ? 'Godkendt fra indbakken'
-        : 'Afvist fra indbakken'
-      if (approve) {
+      const isCancellation = request.status === 'CancellationPending'
+      const note = isCancellation
+        ? approve
+          ? 'Annullering godkendt fra indbakken'
+          : 'Annullering afvist fra indbakken'
+        : approve
+          ? 'Godkendt fra indbakken'
+          : 'Afvist fra indbakken'
+
+      if (isCancellation) {
+        if (approve) {
+          await holidayCalcApi.approveCancellation(request.id, { note })
+        } else {
+          await holidayCalcApi.rejectCancellation(request.id, { note })
+        }
+      } else if (approve) {
         await holidayCalcApi.approve(request.id, { note })
       } else {
         await holidayCalcApi.reject(request.id, { note })
@@ -184,7 +200,7 @@ export function AccountantInboxPage() {
             <p className="overline">Business Esbjerg</p>
             <h1>Godkendelsesindbakke</h1>
             <p className="undertekst">
-              Se alle afventende ferieansøgninger og træf beslutning.
+              Se afventende ferieansøgninger og annulleringer, og træf beslutning.
             </p>
           </div>
         </div>
@@ -194,7 +210,7 @@ export function AccountantInboxPage() {
         <section className="panel inbox-panel">
           <div className="panel-header">
             <div>
-              <h2>Afventende ansøgninger</h2>
+              <h2>Afventende ansøgninger og annulleringer</h2>
               <p className="panel-beskrivelse">
                 {inbox.length === 0
                   ? 'Der er ingen ansøgninger, der venter på beslutning.'
@@ -214,10 +230,19 @@ export function AccountantInboxPage() {
                       <p className="inbox-emne-medarbejder">{request.employeeName}</p>
                       <p className="inbox-emne-detaljer">
                         {request.departmentName} · {accountLabel(request.account)}
+                        {' · '}
+                        {request.status === 'CancellationPending'
+                          ? 'Anmodning om annullering'
+                          : 'Ferieansøgning'}
                       </p>
                       <p className="inbox-emne-periode">
                         {formatPeriod(request.from, request.to)}
                       </p>
+                      {request.cancellationReason && (
+                        <p className="inbox-emne-begrundelse">
+                          Begrundelse: {request.cancellationReason}
+                        </p>
+                      )}
                     </div>
                     <div className="an-soegning-tal">
                       <strong>{formatDecimal(request.costHours)}</strong>
@@ -234,7 +259,9 @@ export function AccountantInboxPage() {
                       disabled={busyId === request.id}
                       onClick={() => void handleDecide(request, true)}
                     >
-                      Godkend
+                      {request.status === 'CancellationPending'
+                        ? 'Godkend annullering'
+                        : 'Godkend'}
                     </button>
                     <button
                       type="button"
@@ -242,7 +269,9 @@ export function AccountantInboxPage() {
                       disabled={busyId === request.id}
                       onClick={() => void handleDecide(request, false)}
                     >
-                      Afvis
+                      {request.status === 'CancellationPending'
+                        ? 'Afvis annullering'
+                        : 'Afvis'}
                     </button>
                   </div>
                 </article>
@@ -331,6 +360,13 @@ export function AccountantInboxPage() {
                         void handleDecide(request, approve)
                       }
                     }}
+                    onDecideCancellation={(id, approve) => {
+                      const request = requests.find((item) => item.id === id)
+                      if (request) {
+                        void handleDecide(request, approve)
+                      }
+                    }}
+                    busyId={busyId}
                   />
                 </div>
 
