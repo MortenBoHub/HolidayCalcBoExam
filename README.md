@@ -28,6 +28,7 @@ Demo logins (password `ChangeMe123!`):
 - Cloud deploy: frontend + API on Render, database on Neon Postgres.
 
 ### Known bugs / limitations
+- **Calendar (Årsoversigt/month view):** approved holiday is stored correctly (DB/API) but may not display correctly as green absence bars in all cases (calendar mode handling and per-employee row/date mapping in the calendar UI need fixing).
 - Playwright E2E coverage is smoke-level (not full UI coverage of every workflow).
 - No refresh-token/SSO flow (local JWT demo auth only).
 - No payout/money calculations (by design; time-only system).
