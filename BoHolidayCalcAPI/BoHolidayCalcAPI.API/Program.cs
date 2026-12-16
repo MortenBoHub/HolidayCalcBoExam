@@ -22,7 +22,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options => options.AddPolicy("Client", policy => policy
-    .WithOrigins("http://localhost:5173", "http://localhost:5174")
+    .WithOrigins("http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174")
     .AllowAnyHeader()
     .AllowAnyMethod()));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -129,3 +129,5 @@ app.MapObstacleEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+public partial class Program { }
