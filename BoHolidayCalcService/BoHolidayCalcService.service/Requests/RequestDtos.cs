@@ -30,9 +30,18 @@ public sealed record HolidayRequestDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? DecidedAt,
     string? DecisionNote,
-    bool IsSelfApproval);
+    bool IsSelfApproval,
+    DateTimeOffset? CancellationRequestedAt,
+    string? CancellationReason,
+    DateTimeOffset? CancellationDecidedAt,
+    string? CancellationDecisionNote,
+    DateTimeOffset? CancelledAt);
 
 public sealed record DecideRequestDto(string? Note);
+
+public sealed record CancelRequestDto(string Reason);
+
+public sealed record DecideCancellationDto(string? Note);
 
 public sealed record LotDto(
     Guid Id,
@@ -56,4 +65,47 @@ public sealed record LedgerEntryDto(
     string EntryType,
     decimal Hours,
     DateOnly OccurredOn,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? Note);
+
+public sealed record ProjectionAccountDto(
+    HolidayAccount Account,
+    DateOnly AsOfDate,
+    decimal CurrentHours,
+    decimal ProjectedHours,
+    decimal DayEquivalent,
+    int MaxConsecutiveWorkingDays);
+
+public sealed record ProjectionDto(
+    DateOnly AsOfDate,
+    IReadOnlyList<ProjectionAccountDto> Accounts);
+
+public sealed record SubmitTransferDto(HolidayAccount Account, decimal Hours, bool WrittenAgreement, string? Note);
+
+public sealed record TransferRequestDto(
+    Guid Id,
+    Guid EmployeeId,
+    HolidayAccount Account,
+    decimal Hours,
+    string Status,
+    bool WrittenAgreement,
+    string? Note,
+    DateTimeOffset SubmittedAt,
+    DateTimeOffset? DecidedAt,
+    string? DecisionNote,
+    bool IsSelfApproval,
+    DateOnly DeadlineDate,
+    DateOnly TargetUsageStart,
+    DateOnly TargetExpiryDate);
+
+public sealed record DecideTransferDto(string? Note);
+
+public sealed record ScheduleConversionDto(
+    Guid EmployeeId,
+    DateOnly EffectiveFrom,
+    decimal OldHoursPerDay,
+    decimal NewHoursPerDay,
+    int LotsConverted,
+    int RequestsRecosted);
+
+public sealed record ExpiryRunResultDto(DateOnly AsOfDate, int ExpiredLots);

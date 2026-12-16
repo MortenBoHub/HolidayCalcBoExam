@@ -1,0 +1,192 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+
+jobs:
+  api:
+    name: API build and test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: boholidaycalc
+          POSTGRES_USER: boholidaycalc
+          POSTGRES_PASSWORD: boholidaycalc
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U boholidaycalc -d boholidaycalc"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore
+        run: dotnet restore BoHolidayCalc.sln
+
+      - name: Build
+        run: dotnet build BoHolidayCalc.sln -c Release --no-restore
+
+      - name: Apply migrations and seed
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Default: Host=localhost;Port=5433;Database=boholidaycalc;Username=boholidaycalc;Password=boholidaycalc
+        run: |
+          dotnet run --project BoHolidayCalcAPI/BoHolidayCalcAPI.API/BoHolidayCalcAPI.API.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5234 &
+          APP_PID=$!
+          for i in {1..30}; do
+            if curl -sf http://127.0.0.1:5234/health > /dev/null; then
+              echo "API started and migrations applied."
+              kill $APP_PID || true
+              wait $APP_PID || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy in time."
+          kill $APP_PID || true
+          wait $APP_PID || true
+          exit 1
+
+      - name: Test
+        env:
+          HOLIDAYCALC_DB: Host=localhost;Port=5433;Database=boholidaycalc;Username=boholidaycalc;Password=boholidaycalc
+        run: dotnet test BoHolidayCalc.sln -c Release --no-build
+
+  web:
+    name: Web lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: BoCalcFrontend/BoHolidayCalc
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BoCalcFrontend/BoHolidayCalc/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    needs: [api, web]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: boholidaycalc
+          POSTGRES_USER: boholidaycalc
+          POSTGRES_PASSWORD: boholidaycalc
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U boholidaycalc -d boholidaycalc"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BoCalcFrontend/BoHolidayCalc/package-lock.json
+
+      - name: Restore API
+        run: dotnet restore BoHolidayCalc.sln
+
+      - name: Build API
+        run: dotnet build BoHolidayCalc.sln -c Release --no-restore
+
+      - name: Start API (migrations + seed)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Default: Host=localhost;Port=5433;Database=boholidaycalc;Username=boholidaycalc;Password=boholidaycalc
+          Jwt__Key: local-dev-key-only-boholidaycalc-please-change-1234567890
+          Jwt__Issuer: BoHolidayCalc
+          Jwt__Audience: BoHolidayCalcClient
+        run: |
+          dotnet run --project BoHolidayCalcAPI/BoHolidayCalcAPI.API/BoHolidayCalcAPI.API.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5234 &
+          echo $! > api.pid
+          for i in {1..45}; do
+            if curl -sf http://127.0.0.1:5234/health > /dev/null; then
+              echo "API ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy in time."
+          exit 1
+
+      - name: Install web deps
+        working-directory: BoCalcFrontend/BoHolidayCalc
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: BoCalcFrontend/BoHolidayCalc
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E
+        working-directory: BoCalcFrontend/BoHolidayCalc
+        env:
+          E2E_BASE_URL: http://localhost:5173
+        run: |
+          npm run dev -- --host localhost --port 5173 &
+          for i in {1..30}; do
+            if curl -sf http://localhost:5173 > /dev/null; then
+              echo "Web ready."
+              break
+            fi
+            sleep 2
+          done
+          npx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: BoCalcFrontend/BoHolidayCalc/playwright-report/
+          if-no-files-found: ignore

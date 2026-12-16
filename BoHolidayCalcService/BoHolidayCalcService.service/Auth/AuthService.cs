@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
+using BoHolidayCalcService.service.Common;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -13,6 +14,8 @@ public interface IAuthService
 {
     Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken ct = default);
     Task<UserDto?> GetUserAsync(Guid id, CancellationToken ct = default);
+    Task<List<UserDto>> GetUsersAsync(CancellationToken ct = default);
+    Task<UserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct = default);
     Task SeedDemoUsersAsync(CancellationToken ct = default);
 }
 
@@ -54,13 +57,123 @@ public sealed class AuthService : IAuthService
         return user is null ? null : UserDtoMapper.ToDto(user);
     }
 
+    public async Task<List<UserDto>> GetUsersAsync(CancellationToken ct = default)
+    {
+        var users = await _users.GetAllAsync(ct);
+        return users
+            .OrderBy(u => u.Role)
+            .ThenBy(u => u.Email)
+            .Select(UserDtoMapper.ToDto)
+            .ToList();
+    }
+
+    public async Task<UserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct = default)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var displayName = (request.DisplayName ?? string.Empty).Trim();
+        var role = (request.Role ?? string.Empty).Trim();
+        var password = request.Password ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(email) || !email.EndsWith($"@{_orgEmailDomain}", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppErrorException(400, $"Email must end with @{_orgEmailDomain}.");
+        }
+
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            throw new AppErrorException(400, "Display name is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+        {
+            throw new AppErrorException(400, "Password must be at least 8 characters.");
+        }
+
+        if (!IsAllowedRole(role))
+        {
+            throw new AppErrorException(400, "Role must be Employee, Accountant, or SystemOwner.");
+        }
+
+        var existing = await _users.GetByEmailAsync(email, ct);
+        if (existing is not null)
+        {
+            throw new AppErrorException(409, $"User with email '{email}' already exists.");
+        }
+
+        if (role is UserRoles.Accountant or UserRoles.SystemOwner)
+        {
+            var users = await _users.GetAllAsync(ct);
+            if (users.Any(u => u.IsActive && string.Equals(u.Role, role, StringComparison.Ordinal)))
+            {
+                throw new AppErrorException(409, $"An active {role} user already exists.");
+            }
+        }
+
+        var user = new UserEntity
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            DisplayName = displayName,
+            Role = role,
+            EmployeeId = request.EmployeeId,
+            IsActive = true
+        };
+        user.PasswordHash = _passwordHasher.HashPassword(user, password);
+
+        try
+        {
+            await _users.InsertAsync(user, ct);
+        }
+        catch (Exception ex) when (IsUniqueViolation(ex))
+        {
+            // Handles race conditions / DB uniqueness (email or single active accountant/owner).
+            if (role is UserRoles.Accountant or UserRoles.SystemOwner)
+            {
+                var users = await _users.GetAllAsync(ct);
+                if (users.Any(u => u.IsActive && string.Equals(u.Role, role, StringComparison.Ordinal)))
+                {
+                    throw new AppErrorException(409, $"An active {role} user already exists.");
+                }
+            }
+            throw new AppErrorException(409, "User could not be created because a uniqueness constraint was violated.");
+        }
+
+        return UserDtoMapper.ToDto(user);
+    }
+
+    private static bool IsAllowedRole(string role) =>
+        role is UserRoles.Employee or UserRoles.Accountant or UserRoles.SystemOwner;
+
+    private static bool IsUniqueViolation(Exception ex)
+    {
+        // Npgsql/Postgres unique violation (23505) or generic unique constraint message.
+        var typeName = ex.GetType().Name;
+        if (typeName.Contains("PostgresException", StringComparison.Ordinal) && ex.Message.Contains("23505", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (ex.Message.Contains("23505", StringComparison.Ordinal) ||
+            ex.Message.Contains("duplicate key", StringComparison.OrdinalIgnoreCase) ||
+            ex.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Npgsql exposes SqlState property; check via reflection to avoid hard dependency here.
+        var sqlState = ex.GetType().GetProperty("SqlState")?.GetValue(ex) as string;
+        return string.Equals(sqlState, "23505", StringComparison.Ordinal);
+    }
+
     public async Task SeedDemoUsersAsync(CancellationToken ct = default)
     {
         var seedUsers = new (string Email, string DisplayName, string Role)[]
         {
             ($"owner@{_orgEmailDomain}", "System Owner", UserRoles.SystemOwner),
             ($"accountant@{_orgEmailDomain}", "Accountant", UserRoles.Accountant),
-            ($"employee@{_orgEmailDomain}", "Employee", UserRoles.Employee)
+            ($"employee@{_orgEmailDomain}", "Employee", UserRoles.Employee),
+            ($"employee2@{_orgEmailDomain}", "Employee 2", UserRoles.Employee),
+            ($"employee3@{_orgEmailDomain}", "Employee 3", UserRoles.Employee)
         };
 
         foreach (var (email, displayName, role) in seedUsers)

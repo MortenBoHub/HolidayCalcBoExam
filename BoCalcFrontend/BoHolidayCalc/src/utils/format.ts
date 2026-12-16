@@ -38,6 +38,10 @@ export function statusLabel(status: string): string {
       return 'Godkendt'
     case 'Rejected':
       return 'Afvist'
+    case 'CancellationPending':
+      return 'Annullering afventer'
+    case 'Cancelled':
+      return 'Annulleret'
     default:
       return status
   }
@@ -45,4 +49,51 @@ export function statusLabel(status: string): string {
 
 export function statusClass(status: string): string {
   return `status status-${status.toLowerCase()}`
+}
+
+export function entryTypeLabel(entryType: string): string {
+  switch (entryType) {
+    case 'Accrual':
+      return 'Optjening'
+    case 'Reservation':
+      return 'Reserveret'
+    case 'ReservationRelease':
+      return 'Reservation frigivet'
+    case 'Usage':
+      return 'Forbrug'
+    case 'Cancellation':
+      return 'Annullering'
+    case 'TransferOut':
+      return 'Overf�rsel ud'
+    case 'TransferIn':
+      return 'Overf�rsel ind'
+    case 'ScheduleChangeAdjustment':
+      return 'Arbejdsplansændring'
+
+    default:
+      return entryType
+  }
+}
+
+export function entryTypeClass(entryType: string): string {
+  return `ledger-type ledger-type-${entryType.toLowerCase()}`
+}
+
+export function roleLabel(role: string): string {
+  switch (role) {
+    case 'Employee':
+      return 'Medarbejder'
+    case 'Accountant':
+      return 'Økonomi'
+    case 'SystemOwner':
+      return 'Ledelse'
+    default:
+      return role
+  }
+}
+
+export function employeeName(
+  employee: { firstName: string; lastName: string } | undefined,
+): string {
+  return employee ? `${employee.firstName} ${employee.lastName}` : 'Ukendt'
 }

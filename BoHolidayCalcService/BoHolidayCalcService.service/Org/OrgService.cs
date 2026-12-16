@@ -1,6 +1,7 @@
 using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Common;
+using BoHolidayCalcService.service.Requests;
 
 namespace BoHolidayCalcService.service.Org;
 
@@ -28,6 +29,7 @@ public sealed class OrgService : IOrgService
     private readonly IEmployeeRepository _employees;
     private readonly IWorkScheduleRepository _schedules;
     private readonly IUserRepository _users;
+    private readonly IRequestService _requests;
     private readonly string _orgEmailDomain;
 
     public OrgService(
@@ -35,12 +37,14 @@ public sealed class OrgService : IOrgService
         IEmployeeRepository employees,
         IWorkScheduleRepository schedules,
         IUserRepository users,
+        IRequestService requests,
         string? orgEmailDomain)
     {
         _departments = departments;
         _employees = employees;
         _schedules = schedules;
         _users = users;
+        _requests = requests;
         _orgEmailDomain = orgEmailDomain ?? "businessesbjerg.com";
     }
 
@@ -179,12 +183,19 @@ public sealed class OrgService : IOrgService
         var (schedule, days) = BuildSchedule(request, createdBy);
         schedule.EmployeeId = employeeId;
 
-        if (await _schedules.HasOverlapAsync(employeeId, schedule.EffectiveFrom, schedule.EffectiveTo, ct))
+        var upperBound = schedule.EffectiveTo ?? new DateOnly(9999, 12, 31);
+        var overlappingFuture = (await _schedules.GetByEmployeeAsync(employeeId, ct))
+            .Any(s => s.EffectiveFrom >= schedule.EffectiveFrom
+                      && s.EffectiveFrom < upperBound
+                      && (s.EffectiveTo is null || schedule.EffectiveFrom <= s.EffectiveTo));
+        if (overlappingFuture)
         {
-            throw new AppErrorException(409, "Schedule overlaps an existing schedule for this employee.");
+            throw new AppErrorException(409, "Schedule overlaps a later schedule for this employee.");
         }
 
+        await _schedules.CloseFromAsync(employeeId, schedule.EffectiveFrom, ct);
         await _schedules.InsertWithDaysAsync(schedule, days, ct);
+        await _requests.ConvertScheduleAsync(employeeId, request, createdBy, ct);
         return ToDto(schedule, days);
     }
 
@@ -204,7 +215,9 @@ public sealed class OrgService : IOrgService
         {
             ($"owner@{_orgEmailDomain}", "System", "Owner", "Ledelse"),
             ($"accountant@{_orgEmailDomain}", "Accountant", "Accountant", "Økonomi"),
-            ($"employee@{_orgEmailDomain}", "Employee", "Employee", "Erhverv")
+            ($"employee@{_orgEmailDomain}", "Employee", "Employee", "Erhverv"),
+            ($"employee2@{_orgEmailDomain}", "Anna", "Jensen", "Marketing"),
+            ($"employee3@{_orgEmailDomain}", "Mikkel", "Nielsen", "Projekter")
         };
 
         foreach (var (email, firstName, lastName, departmentName) in seedEmployees)

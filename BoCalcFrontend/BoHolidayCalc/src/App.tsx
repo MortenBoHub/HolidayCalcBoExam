@@ -2,7 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import { RequireRole } from './auth/RequireRole'
-import { homeForRole, MANAGER_ROLES, ROLE_EMPLOYEE } from './auth/roles'
+import { homeForRole, MANAGER_ROLES, ROLE_EMPLOYEE, ROLE_OWNER } from './auth/roles'
+import { AccountantInboxPage } from './pages/AccountantInboxPage'
+import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
@@ -36,6 +39,30 @@ export default function App() {
             element={
               <RequireRole roles={MANAGER_ROLES}>
                 <DashboardPage manager />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/indbakke"
+            element={
+              <RequireRole roles={MANAGER_ROLES}>
+                <AccountantInboxPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/kalender"
+            element={
+              <RequireRole roles={[ROLE_EMPLOYEE, ...MANAGER_ROLES]}>
+                <CalendarPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/brugere"
+            element={
+              <RequireRole roles={[ROLE_OWNER]}>
+                <AdminUsersPage />
               </RequireRole>
             }
           />

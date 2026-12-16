@@ -33,6 +33,14 @@ export interface CreateEmployeeRequest {
   schedule: WorkScheduleInput;
 }
 
+export interface CancelRequestDto {
+  reason: string;
+}
+
+export interface DecideCancellationDto {
+  note: string | null;
+}
+
 export interface DecideRequestDto {
   note: string | null;
 }
@@ -608,6 +616,66 @@ export class HolidayCalcApi<
         type: ContentType.Json,
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags BoHolidayCalcAPI.API
+     * @name SubmitCancellationRequest
+     * @request POST:/requests/{id}/cancel
+     */
+    submitCancellationRequest: (
+      id: string,
+      data: CancelRequestDto,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/requests/${id}/cancel`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags BoHolidayCalcAPI.API
+     * @name ApproveCancellationRequest
+     * @request POST:/requests/{id}/cancel/approve
+     */
+    approveCancellationRequest: (
+      id: string,
+      data: DecideCancellationDto,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/requests/${id}/cancel/approve`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags BoHolidayCalcAPI.API
+     * @name RejectCancellationRequest
+     * @request POST:/requests/{id}/cancel/reject
+     */
+    rejectCancellationRequest: (
+      id: string,
+      data: DecideCancellationDto,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/requests/${id}/cancel/reject`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
   };
   balance = {
     /**
@@ -636,6 +704,29 @@ export class HolidayCalcApi<
       this.request<void, any>({
         path: `/ledger`,
         method: "GET",
+        ...params,
+      }),
+  };
+  calendar = {
+    /**
+     * No description
+     *
+     * @tags BoHolidayCalcAPI.API
+     * @name GetCalendar
+     * @request GET:/calendar
+     */
+    getCalendar: (
+      query?: {
+        /** @format int32 */
+        year?: number;
+        mode?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/calendar`,
+        method: "GET",
+        query: query,
         ...params,
       }),
   };

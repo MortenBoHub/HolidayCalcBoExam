@@ -86,6 +86,19 @@ public static class AuthEndpointExtensions
             .RequireAuthorization(SystemOwnerPolicy)
             .WithName("OwnerOnlyProbe");
 
+        app.MapGet("/users", async (IAuthService auth, CancellationToken ct) =>
+                Results.Ok(await auth.GetUsersAsync(ct)))
+            .RequireAuthorization(SystemOwnerPolicy)
+            .WithName("GetUsers");
+
+        app.MapPost("/users", async (CreateUserRequest request, IAuthService auth, CancellationToken ct) =>
+        {
+            var created = await auth.CreateUserAsync(request, ct);
+            return Results.Created($"/users/{created.Id}", created);
+        })
+            .RequireAuthorization(SystemOwnerPolicy)
+            .WithName("CreateUser");
+
         return app;
     }
 }

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HolidayAccount } from '../api/api'
 import { holidayCalcApi } from '../api/client'
-import { useAuth } from '../auth/useAuth'
-import { ROLE_EMPLOYEE } from '../auth/roles'
+import { AppHeader } from '../components/AppHeader'
 import { BalanceCard } from '../components/BalanceCard'
+import { ProjectionWidget } from '../components/ProjectionWidget'
 import { RequestForm } from '../components/RequestForm'
 import { RequestList } from '../components/RequestList'
-import type { BalanceDto, HolidayRequestDto } from '../types'
+import { TransferForm } from '../components/TransferForm'
+import { TransferList } from '../components/TransferList'
+import type { BalanceDto, HolidayRequestDto, TransferRequestDto } from '../types'
 
 function sumHours(
   balance: BalanceDto | null,
@@ -21,35 +23,24 @@ function sumHours(
     .reduce((total, lot) => total + lot.remainingHours, 0)
 }
 
-function roleLabel(role: string): string {
-  switch (role) {
-    case ROLE_EMPLOYEE:
-      return 'Medarbejder'
-    case 'Accountant':
-      return 'Økonomi'
-    case 'SystemOwner':
-      return 'Ledelse'
-    default:
-      return role
-  }
-}
-
 export function DashboardPage({ manager }: { manager: boolean }) {
-  const { user, logout } = useAuth()
   const [balance, setBalance] = useState<BalanceDto | null>(null)
   const [requests, setRequests] = useState<HolidayRequestDto[]>([])
+  const [transfers, setTransfers] = useState<TransferRequestDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [decisionBusy, setDecisionBusy] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [currentBalance, currentRequests] = await Promise.all([
+      const [currentBalance, currentRequests, currentTransfers] = await Promise.all([
         holidayCalcApi.balance(),
         holidayCalcApi.requests(),
+        holidayCalcApi.transfers(),
       ])
       setBalance(currentBalance)
       setRequests(currentRequests)
+      setTransfers(currentTransfers)
       setError('')
     } catch (loadError: unknown) {
       setError(
@@ -70,7 +61,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
   }, [load])
 
   async function handleDecide(id: string, approve: boolean) {
-    setDecisionBusy(true)
+    setBusyId(id)
     setError('')
 
     try {
@@ -90,7 +81,50 @@ export function DashboardPage({ manager }: { manager: boolean }) {
           : 'Beslutningen kunne ikke gemmes.',
       )
     } finally {
-      setDecisionBusy(false)
+      setBusyId(null)
+    }
+  }
+
+  async function handleCancelRequest(id: string, reason: string) {
+    setBusyId(id)
+    setError('')
+
+    try {
+      await holidayCalcApi.cancel(id, { reason })
+      await load()
+    } catch (cancelError: unknown) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'Anmodningen om annullering kunne ikke sendes.',
+      )
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleCancellationDecision(id: string, approve: boolean) {
+    setBusyId(id)
+    setError('')
+
+    try {
+      const note = approve
+        ? 'Annullering godkendt i BoHolidayCalc'
+        : 'Annullering afvist i BoHolidayCalc'
+      if (approve) {
+        await holidayCalcApi.approveCancellation(id, { note })
+      } else {
+        await holidayCalcApi.rejectCancellation(id, { note })
+      }
+      await load()
+    } catch (decisionError: unknown) {
+      setError(
+        decisionError instanceof Error
+          ? decisionError.message
+          : 'Beslutningen om annullering kunne ikke gemmes.',
+      )
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -103,22 +137,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
 
   return (
     <div className="app-skall">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mærke">Bo</span>
-          <div>
-            <p className="brand-navn">BoHolidayCalc</p>
-            <p className="brand-under">Ferie med overblik</p>
-          </div>
-        </div>
-        <nav className="topnav">
-          <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
-          <span className="topnav-bruger">{user?.displayName}</span>
-          <button type="button" className="knap knap-secondary" onClick={logout}>
-            Log ud
-          </button>
-        </nav>
-      </header>
+      <AppHeader />
 
       <main className="indhold">
         <div className="sidehoved">
@@ -127,7 +146,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
             <h1>{manager ? 'Ferieoverblik' : 'Min ferie'}</h1>
             <p className="undertekst">
               {manager
-                ? 'Se saldi og træf beslutning om indsendte ansøgninger.'
+                ? 'Se din saldo, send ansøgninger og følg dine egne sager. Brug indbakken til at behandle andres ansøgninger.'
                 : 'Se din saldo, send ansøgninger og følg deres status.'}
             </p>
           </div>
@@ -156,8 +175,10 @@ export function DashboardPage({ manager }: { manager: boolean }) {
           </div>
         </section>
 
+        <ProjectionWidget initialDate={new Date().toISOString().slice(0, 10)} />
+
         <div className="dashboard-grid">
-          {!manager && <RequestForm onSubmitted={() => void load()} />}
+          <RequestForm onSubmitted={() => void load()} />
 
           <section className="panel ansogninger">
             <div className="panel-header">
@@ -165,7 +186,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
                 <h2>Ferieansøgninger</h2>
                 <p className="panel-beskrivelse">
                   {manager
-                    ? 'Afventende ansøgninger kan godkendes eller afvises.'
+                    ? 'Dine egne ansøgninger. Afventende ansøgninger fra andre håndteres i indbakken.'
                     : 'Dine indsendte ansøgninger og deres status.'}
                 </p>
               </div>
@@ -174,8 +195,26 @@ export function DashboardPage({ manager }: { manager: boolean }) {
               requests={requests}
               manager={manager}
               onDecide={(id, approve) => void handleDecide(id, approve)}
+              onCancelRequest={(id, reason) => void handleCancelRequest(id, reason)}
+              onDecideCancellation={(id, approve) =>
+                void handleCancellationDecision(id, approve)
+              }
+              busyId={busyId}
             />
-            {decisionBusy && <p className="spinner-tekst">Gemmer beslutning…</p>}
+            {busyId && <p className="spinner-tekst">Gemmer �ndring�</p>}
+          </section>
+        </div>
+
+        <div className="dashboard-grid">
+          <TransferForm onSubmitted={() => void load()} />
+          <section className="panel ansogninger">
+            <div className="panel-header">
+              <div>
+                <h2>Overf�rselsanmodninger</h2>
+                <p className="panel-beskrivelse">Dine anmodninger om overf�rsel af ferie.</p>
+              </div>
+            </div>
+            <TransferList transfers={transfers} />
           </section>
         </div>
       </main>
