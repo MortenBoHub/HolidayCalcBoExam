@@ -64,9 +64,9 @@ export function entryTypeLabel(entryType: string): string {
     case 'Cancellation':
       return 'Annullering'
     case 'TransferOut':
-      return 'Overf�rsel ud'
+      return 'Overførsel ud'
     case 'TransferIn':
-      return 'Overf�rsel ind'
+      return 'Overførsel ind'
     case 'ScheduleChangeAdjustment':
       return 'Arbejdsplansændring'
 

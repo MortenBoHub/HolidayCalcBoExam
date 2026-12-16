@@ -32,10 +32,10 @@ export function TransferForm({ onSubmitted }: Props) {
       setHours('')
       setWrittenAgreement(false)
       setNote('')
-      setSuccess('Overf�rselsanmodningen blev sendt.')
+      setSuccess('Overførselsanmodningen blev sendt.')
       onSubmitted()
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : 'Overf�rslen kunne ikke sendes.')
+      setError(submitError instanceof Error ? submitError.message : 'Overførslen kunne ikke sendes.')
     } finally {
       setBusy(false)
     }
@@ -45,9 +45,9 @@ export function TransferForm({ onSubmitted }: Props) {
     <section className="panel">
       <div className="panel-header">
         <div>
-          <h2>Overf�r ferie</h2>
+          <h2>Overfør ferie</h2>
           <p className="panel-beskrivelse">
-            Anmod om overf�rsel af op til 5 dage. Kr�ver skriftlig aftale og godkendelse.
+            Anmod om overførsel af op til 5 dage. Kræver skriftlig aftale og godkendelse.
           </p>
         </div>
       </div>
@@ -80,7 +80,7 @@ export function TransferForm({ onSubmitted }: Props) {
         {success && <p className="succes">{success}</p>}
 
         <button type="submit" className="knap knap-primaer" disabled={busy}>
-          {busy ? 'Sender�' : 'Send overf�rselsanmodning'}
+          {busy ? 'Sender…' : 'Send overførselsanmodning'}
         </button>
       </form>
     </section>
