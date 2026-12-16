@@ -18,7 +18,7 @@ Demo logins (password `ChangeMe123!`):
 
 ### What works
 - Login with JWT auth and role-based access (Employee / Accountant / SystemOwner).
-- SystemOwner can create login users (API + admin UI) with role/email validation and DB uniqueness constraints.
+- SystemOwner can create and delete login users (API + admin UI) with role/email validation and DB uniqueness constraints.
 - Employee flow: view own balance, projection, ledger/history, submit holiday request, request cancellation.
 - Accountant/owner flow: view employee balances/requests/ledger, approve/reject requests, approve/reject cancellation, handle transfers, manage schedules.
 - Holiday rules/engine: accrual, day-cost calculation, balance/ledger tracking, schedule conversion, transfer workflow, expiry handling (lazy/idempotent + admin trigger), obstacles with audit trail.
@@ -29,6 +29,8 @@ Demo logins (password `ChangeMe123!`):
 
 ### Known bugs / limitations
 - **Calendar (Årsoversigt/month view):** approved holiday is stored correctly (DB/API) but may not display correctly as green absence bars in all cases (calendar mode handling and per-employee row/date mapping in the calendar UI need fixing).
+- No single end-to-end admin wizard for "create employee + schedule + login user" (employee/schedule CRUD and user management exist as separate flows).
+- Global rule/calendar-day administration is available via API (owner-protected), but there is no dedicated admin UI.
 - Playwright E2E coverage is smoke-level (not full UI coverage of every workflow).
 - No refresh-token/SSO flow (local JWT demo auth only).
 - No payout/money calculations (by design; time-only system).
@@ -39,7 +41,7 @@ Demo logins (password `ChangeMe123!`):
 
 **Authentication**
 - JWT bearer authentication (`POST /auth/login`, `GET /auth/me`).
-- No public registration; demo users are seeded, and SystemOwner can create login users (`POST /users`, admin UI).
+- No public registration; demo users are seeded, and SystemOwner can create/delete login users (`GET/POST/DELETE /users`, admin UI).
 
 **Roles**
 - `Employee`
@@ -51,7 +53,7 @@ Demo logins (password `ChangeMe123!`):
 | Area | Employee | Accountant | SystemOwner |
 |---|---|---:|---:|
 | Login / own profile (`/auth/me`) | Yes | Yes | Yes |
-| Create/list login users (`/users`, admin UI) | No (403) | No (403) | Yes |
+| Create/list/delete login users (`/users`, admin UI) | No (403) | No (403) | Yes |
 | Own balance / projection / ledger / requests | Yes | Yes (as authenticated user) | Yes |
 | Create own holiday request / cancellation request | Yes | Yes | Yes |
 | View other employees' balances/ledgers/requests (management endpoints) | No (403) | Yes | Yes |
