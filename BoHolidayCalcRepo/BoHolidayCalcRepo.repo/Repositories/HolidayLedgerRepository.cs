@@ -1,4 +1,4 @@
-using BoHolidayCalcRepo.repo.Entities;
+﻿using BoHolidayCalcRepo.repo.Entities;
 using LinqToDB;
 using LinqToDB.Async;
 using LinqToDB.Data;
@@ -536,6 +536,28 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
         await db.InsertAsync(entity, token: ct);
     }
 
+    public async Task ApplyLotAdjustmentAsync(Guid lotId, int expectedVersion, decimal newRemainingHours, LedgerEntryEntity entry, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await using var transaction = await db.BeginTransactionAsync(ct);
+        try
+        {
+            var affected = await db.ExecuteAsync(
+                "UPDATE holiday_lots SET remaining_hours = @remaining, version = version + 1 WHERE id = @id AND version = @expectedVersion",
+                new { remaining = newRemainingHours, id = lotId, expectedVersion },
+                ct);
+            if (affected != 1)
+                throw new InvalidOperationException($"Lot {lotId} changed while applying adjustment.");
+
+            await db.InsertAsync(entry, token: ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+    }
     public async Task ApplyScheduleConversionAsync(
         ScheduleConversionBatch batch,
         CancellationToken ct = default)
@@ -675,3 +697,5 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
         }
     }
 }
+
+

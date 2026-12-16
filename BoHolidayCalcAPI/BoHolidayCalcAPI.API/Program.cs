@@ -10,6 +10,7 @@ using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Org;
 using BoHolidayCalcService.service.Requests;
 using BoHolidayCalcService.service.Rules;
+using BoHolidayCalcService.service.Obstacles;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +37,7 @@ builder.Services.AddSingleton<IEmployeeRepository>(_ => new EmployeeRepository(c
 builder.Services.AddSingleton<IWorkScheduleRepository>(_ => new WorkScheduleRepository(connectionString));
 builder.Services.AddSingleton<IHolidayLedgerRepository>(_ => new HolidayLedgerRepository(connectionString));
 builder.Services.AddSingleton<IRulesRepository>(_ => new RulesRepository(connectionString));
+builder.Services.AddSingleton<IObstacleRepository>(_ => new ObstacleRepository(connectionString));
 builder.Services.AddSingleton<IClock, SystemClock>();
 
 builder.Services.AddSingleton<IAuthService>(sp => new AuthService(
@@ -54,6 +56,12 @@ builder.Services.AddSingleton<IOrgService>(sp => new OrgService(
 builder.Services.AddSingleton<IRulesService>(sp => new RulesService(
     sp.GetRequiredService<IRulesRepository>(),
     sp.GetRequiredService<IHolidayLedgerRepository>()));
+
+builder.Services.AddSingleton<IObstacleService>(sp => new ObstacleService(
+    sp.GetRequiredService<IObstacleRepository>(),
+    sp.GetRequiredService<IEmployeeRepository>(),
+    sp.GetRequiredService<IHolidayLedgerRepository>(),
+    sp.GetRequiredService<IClock>()));
 
 builder.Services.AddSingleton<IRequestService>(sp => new RequestService(
     sp.GetRequiredService<IEmployeeRepository>(),
@@ -117,6 +125,7 @@ app.MapOrgEndpoints();
 app.MapRequestEndpoints();
 app.MapCalendarEndpoints();
 app.MapRulesEndpoints();
+app.MapObstacleEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();
