@@ -107,3 +107,5 @@ public sealed record ScheduleConversionDto(
     decimal NewHoursPerDay,
     int LotsConverted,
     int RequestsRecosted);
+
+public sealed record ExpiryRunResultDto(DateOnly AsOfDate, int ExpiredLots);

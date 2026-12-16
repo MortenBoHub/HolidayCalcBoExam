@@ -1,4 +1,4 @@
-using BoHolidayCalcRepo.repo.Entities;
+﻿using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
@@ -16,15 +16,15 @@ public sealed class CancellationWorkflowIntegrationTests
     [Fact]
     public async Task ApprovedCancellationReturnsHoursAndRecordsCancellationEntry()
     {
-        var (service, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 12, 14));
+        var (service, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 7, 1));
         var before = (await service.GetBalanceAsync(employee.Id)).Hours;
 
         var request = await CreateApprovedRequestAsync(
             service,
             employee.Id,
             ownerId,
-            new DateOnly(2026, 12, 28),
-            new DateOnly(2026, 12, 29));
+            new DateOnly(2026, 7, 13),
+            new DateOnly(2026, 7, 14));
 
         var afterApproval = (await service.GetBalanceAsync(employee.Id)).Hours;
         Assert.Equal(before - 16m, afterApproval);
@@ -55,15 +55,15 @@ public sealed class CancellationWorkflowIntegrationTests
     [Fact]
     public async Task DeniedCancellationRestoresApprovedStatusAndKeepsBalance()
     {
-        var (service, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 12, 14));
+        var (service, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 7, 1));
         var before = (await service.GetBalanceAsync(employee.Id)).Hours;
 
         var request = await CreateApprovedRequestAsync(
             service,
             employee.Id,
             ownerId,
-            new DateOnly(2027, 1, 4),
-            new DateOnly(2027, 1, 5));
+            new DateOnly(2026, 7, 20),
+            new DateOnly(2026, 7, 21));
 
         var afterApproval = (await service.GetBalanceAsync(employee.Id)).Hours;
         Assert.Equal(before - 16m, afterApproval);
@@ -197,3 +197,4 @@ public sealed class CancellationWorkflowIntegrationTests
         public DateOnly Today { get; }
     }
 }
+

@@ -204,3 +204,36 @@ export type SubmitTransferDto = {
 export type DecideTransferDto = {
   note?: string | null
 }
+
+export type ExpiryRunResultDto = {
+  asOfDate: string
+  expiredLots: number
+}
+
+export type RuleSetDto = {
+  id: string
+  name: string
+  presetKey: string | null
+  isActive: boolean
+  createdAt: string
+}
+
+export type RuleParameterDto = {
+  id: string
+  ruleSetId: string
+  key: string
+  value: string
+  effectiveFrom: string
+}
+
+export type PresetDto = {
+  key: string
+  name: string
+  parameters: { key: string; value: string }[]
+}
+
+export type CalendarDayAdminDto = {
+  date: string
+  type: string
+  label: string | null
+}

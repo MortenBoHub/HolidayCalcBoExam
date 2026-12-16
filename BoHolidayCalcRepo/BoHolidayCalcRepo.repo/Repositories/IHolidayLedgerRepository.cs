@@ -14,6 +14,11 @@ public interface IHolidayLedgerRepository
     Task InsertLotAsync(HolidayLotEntity lot, CancellationToken ct = default);
     Task InsertLedgerEntryAsync(LedgerEntryEntity entry, CancellationToken ct = default);
     Task<List<CalendarDayEntity>> GetCalendarDaysAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+    Task<List<CalendarDayEntity>> GetAllCalendarDaysAsync(CancellationToken ct = default);
+    Task<CalendarDayEntity?> GetCalendarDayAsync(DateOnly date, CancellationToken ct = default);
+    Task UpsertCalendarDayAsync(CalendarDayEntity entity, CancellationToken ct = default);
+    Task<bool> DeleteCalendarDayAsync(DateOnly date, CancellationToken ct = default);
+    Task<int> ExpireDueLotsAsync(DateOnly asOfDate, Guid? employeeId, Guid? actorUserId, CancellationToken ct = default);
     Task<bool> HasOverlapAsync(Guid employeeId, DateOnly from, DateOnly to, Guid? excludeRequestId, CancellationToken ct = default);
     Task SubmitAsync(
         HolidayRequestEntity request,

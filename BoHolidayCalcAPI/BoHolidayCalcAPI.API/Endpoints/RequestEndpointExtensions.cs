@@ -236,6 +236,18 @@ public static class RequestEndpointExtensions
             .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
             .WithName("RejectTransfer");
 
+        app.MapPost("/admin/expire", async (
+                HttpContext context,
+                Guid? employeeId,
+                IRequestService service,
+                CancellationToken ct) =>
+            {
+                var result = await service.ExpireDueLotsAsync(employeeId, GetUserId(context), ct);
+                return Results.Ok(result);
+            })
+            .RequireAuthorization(AuthEndpointExtensions.AccountantPolicy)
+            .WithName("ExpireDueLots");
+
         return app;
     }
 

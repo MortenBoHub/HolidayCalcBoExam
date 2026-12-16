@@ -1,4 +1,4 @@
-using BoHolidayCalcRepo.repo.Entities;
+﻿using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
@@ -17,7 +17,7 @@ public sealed class ScheduleChangeConversionIntegrationTests
     [Fact]
     public async Task ScheduleChange_PreservesDaysAndRecostsFutureApprovedHoliday()
     {
-        var (org, requests, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 12, 15));
+        var (org, requests, ledger, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 2, 1));
         var balanceBefore = (await requests.GetBalanceAsync(employee.Id)).Hours;
 
         var submitted = await requests.SubmitAsync(
@@ -25,8 +25,8 @@ public sealed class ScheduleChangeConversionIntegrationTests
             ownerId,
             new SubmitRequestDto(
                 HolidayAccount.Weeks1To5,
-                new DateOnly(2027, 4, 5),
-                new DateOnly(2027, 4, 9),
+                new DateOnly(2026, 6, 8),
+                new DateOnly(2026, 6, 12),
                 null),
             default);
         await requests.ApproveAsync(submitted.Id, ownerId, "Approved in integration test", default);
@@ -35,7 +35,7 @@ public sealed class ScheduleChangeConversionIntegrationTests
         var conversion = await org.CreateScheduleAsync(
             employee.Id,
             new WorkScheduleInput(
-                new DateOnly(2027, 1, 1),
+                new DateOnly(2026, 4, 1),
                 null,
                 "Reduced hours",
                 Enumerable.Range(1, 5)
@@ -70,21 +70,21 @@ public sealed class ScheduleChangeConversionIntegrationTests
     [Fact]
     public async Task ScheduleChange_RecostsRequestSpanningBoundary()
     {
-        var (org, requests, _, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 12, 15));
+        var (org, requests, _, employee, ownerId) = await CreateFixtureAsync(new DateOnly(2026, 2, 1));
         var submitted = await requests.SubmitAsync(
             employee.Id,
             ownerId,
             new SubmitRequestDto(
                 HolidayAccount.Weeks1To5,
-                new DateOnly(2026, 12, 28),
-                new DateOnly(2027, 1, 5),
+                new DateOnly(2026, 3, 30),
+                new DateOnly(2026, 4, 3),
                 null),
             default);
 
         await org.CreateScheduleAsync(
             employee.Id,
             new WorkScheduleInput(
-                new DateOnly(2027, 1, 1),
+                new DateOnly(2026, 4, 1),
                 null,
                 "Reduced hours",
                 Enumerable.Range(1, 5)
@@ -94,7 +94,7 @@ public sealed class ScheduleChangeConversionIntegrationTests
             default);
 
         var converted = (await requests.GetRequestsAsync(employee.Id)).Single(r => r.Id == submitted.Id);
-        Assert.Equal(50m, converted.CostHours, 4);
+        Assert.Equal(34m, converted.CostHours, 4);
     }
 
     private static async Task<(

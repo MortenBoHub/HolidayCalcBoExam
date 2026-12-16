@@ -104,6 +104,114 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<CalendarDayEntity>> GetAllCalendarDaysAsync(CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<CalendarDayEntity>()
+            .OrderBy(d => d.Date)
+            .ToListAsync(ct);
+    }
+
+    public async Task<CalendarDayEntity?> GetCalendarDayAsync(DateOnly date, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        return await db.GetTable<CalendarDayEntity>().FirstOrDefaultAsync(d => d.Date == date, ct);
+    }
+
+    public async Task UpsertCalendarDayAsync(CalendarDayEntity entity, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        var affected = await db.ExecuteAsync(
+            """
+            UPDATE calendar_days
+            SET type = @type, label = @label
+            WHERE date = @date
+            """,
+            new { date = entity.Date, type = entity.Type, label = entity.Label },
+            ct);
+
+        if (affected == 0)
+        {
+            await db.InsertAsync(entity, token: ct);
+        }
+    }
+
+    public async Task<bool> DeleteCalendarDayAsync(DateOnly date, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        var affected = await db.ExecuteAsync("DELETE FROM calendar_days WHERE date = @date", new { date }, ct);
+        return affected > 0;
+    }
+
+    public async Task<int> ExpireDueLotsAsync(DateOnly asOfDate, Guid? employeeId, Guid? actorUserId, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await using var transaction = await db.BeginTransactionAsync(ct);
+
+        try
+        {
+            var query = db.GetTable<HolidayLotEntity>()
+                .Where(l => l.ExpiryDate <= asOfDate && l.RemainingHours > 0);
+
+            if (employeeId.HasValue)
+            {
+                var id = employeeId.Value;
+                query = query.Where(l => l.EmployeeId == id);
+            }
+
+            var dueLots = await query
+                .OrderBy(l => l.EmployeeId)
+                .ThenBy(l => l.ExpiryDate)
+                .ToListAsync(ct);
+
+            var expiredCount = 0;
+            var now = DateTimeOffset.UtcNow;
+            foreach (var lot in dueLots)
+            {
+                var updated = await db.ExecuteAsync(
+                    """
+                    UPDATE holiday_lots
+                    SET remaining_hours = 0, version = version + 1
+                    WHERE id = @id AND version = @version AND remaining_hours > 0
+                    """,
+                    new { id = lot.Id, version = lot.Version },
+                    ct);
+
+                if (updated != 1)
+                {
+                    continue;
+                }
+
+                await db.InsertAsync(new LedgerEntryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = lot.EmployeeId,
+                    RequestId = null,
+                    LotId = lot.Id,
+                    Account = lot.Account,
+                    EntryType = LedgerEntryTypes.Expiry,
+                    Hours = -lot.RemainingHours,
+                    OccurredOn = lot.ExpiryDate,
+                    CreatedBy = actorUserId,
+                    Note = "Lot expired automatically (no payout).",
+                    RuleSetVersion = "v1",
+                    CreatedAt = now,
+                    Version = 0
+                }, token: ct);
+
+                expiredCount++;
+            }
+
+            await transaction.CommitAsync(ct);
+            return expiredCount;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+    }
+
     public async Task<bool> HasOverlapAsync(
         Guid employeeId,
         DateOnly from,
@@ -450,7 +558,11 @@ public sealed class HolidayLedgerRepository : IHolidayLedgerRepository
 
                 if (affected != 1)
                 {
-                    throw new InvalidOperationException($"Lot {update.LotId} changed while converting the schedule.");
+                    var current = await db.GetTable<HolidayLotEntity>().FirstOrDefaultAsync(l => l.Id == update.LotId, ct);
+                    if (current is null || current.RemainingHours != update.NewRemainingHours)
+                    {
+                        throw new InvalidOperationException($"Lot {update.LotId} changed while converting the schedule.");
+                    }
                 }
             }
 

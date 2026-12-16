@@ -1,8 +1,9 @@
-using BoHolidayCalcRepo.repo.Entities;
+﻿using BoHolidayCalcRepo.repo.Entities;
 using BoHolidayCalcRepo.repo.Repositories;
 using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Org;
+using BoHolidayCalcService.service.Rules;
 using EngineLot = BoHolidayCalcService.service.Engine.HolidayLot;
 using LotEntity = BoHolidayCalcRepo.repo.Entities.HolidayLotEntity;
 
@@ -31,12 +32,12 @@ public interface IRequestService
         WorkScheduleInput newSchedule,
         Guid? decidedBy,
         CancellationToken ct = default);
+    Task<ExpiryRunResultDto> ExpireDueLotsAsync(Guid? employeeId, Guid? actorUserId, CancellationToken ct = default);
 }
 
 public sealed class RequestService : IRequestService
 {
     private const decimal DefaultHoursPerWorkingDay = 7.4m;
-    private const string RuleSetVersion = "v1";
 
     private readonly IEmployeeRepository _employees;
     private readonly IUserRepository _users;
@@ -44,6 +45,7 @@ public sealed class RequestService : IRequestService
     private readonly IHolidayLedgerRepository _ledger;
     private readonly IClock _clock;
     private readonly bool _allowTransfer;
+    private readonly IRulesService? _rules;
 
     public RequestService(
         IEmployeeRepository employees,
@@ -51,7 +53,8 @@ public sealed class RequestService : IRequestService
         IWorkScheduleRepository schedules,
         IHolidayLedgerRepository ledger,
         IClock clock,
-        bool allowTransfer = false)
+        bool allowTransfer = false,
+        IRulesService? rules = null)
     {
         _employees = employees;
         _users = users;
@@ -59,6 +62,19 @@ public sealed class RequestService : IRequestService
         _ledger = ledger;
         _clock = clock;
         _allowTransfer = allowTransfer;
+        _rules = rules;
+    }
+
+    private async Task<ResolvedRuleParameters> ResolveRulesAsync(DateOnly asOf, CancellationToken ct)
+    {
+        if (_rules is null)
+        {
+            return new ResolvedRuleParameters(_allowTransfer, 5, 5, null, "v1");
+        }
+
+        var resolved = await _rules.ResolveAsync(asOf, ct);
+        // Explicit ctor override wins only when rules service is not present; with rules service, DB is source of truth.
+        return resolved;
     }
 
     public async Task<Guid> GetEmployeeIdForUserAsync(Guid userId, CancellationToken ct = default)
@@ -111,6 +127,7 @@ public sealed class RequestService : IRequestService
             throw new AppErrorException(400, string.Join(" ", evaluation.Violations));
         }
 
+        var rules = await ResolveRulesAsync(request.From, ct);
         var now = DateTimeOffset.UtcNow;
         var entity = new HolidayRequestEntity
         {
@@ -123,7 +140,7 @@ public sealed class RequestService : IRequestService
             Status = RequestStatuses.Pending,
             SubmittedBy = submittedByUserId,
             IsSelfApproval = false,
-            RuleSetVersion = RuleSetVersion,
+            RuleSetVersion = rules.RuleSetVersion,
             CreatedAt = now,
             Version = 0
         };
@@ -596,6 +613,7 @@ public sealed class RequestService : IRequestService
 
         var consumption = ConsumptionEngine.Consume(lots, account, from, cost.TotalHours);
         var hoursPerDay = GetHoursPerDay(from, schedules);
+        var rules = await ResolveRulesAsync(from, ct);
 
         if (consumption.UnallocatedHours > 0)
         {
@@ -605,10 +623,10 @@ public sealed class RequestService : IRequestService
             }
             else
             {
-                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay);
+                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay, rules.MaxDebtDays);
                 if (consumption.UnallocatedHours > maxDebt)
                 {
-                    violations.Add($"Debt cannot exceed {BalanceEngine.DebtRules.MaxDebtDaysWeeks1To5} working days.");
+                    violations.Add($"Debt cannot exceed {rules.MaxDebtDays} working days.");
                 }
             }
         }
@@ -666,6 +684,8 @@ public sealed class RequestService : IRequestService
     {
         var employee = await _employees.GetByIdAsync(employeeId, ct)
                        ?? throw new AppErrorException(404, $"Employee {employeeId} not found.");
+
+        await _ledger.ExpireDueLotsAsync(_clock.Today, employeeId, null, ct);
 
         var firstMonth = new DateOnly(employee.EmploymentStart.Year, employee.EmploymentStart.Month, 1);
         var throughMonth = new DateOnly(through.Year, through.Month, 1);
@@ -837,7 +857,8 @@ public sealed class RequestService : IRequestService
                     break;
                 }
 
-                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay);
+                var rules = await ResolveRulesAsync(day, ct);
+                var maxDebt = BalanceEngine.DebtRules.MaxDebtHours(hoursPerDay, rules.MaxDebtDays);
                 if (unallocated > maxDebt)
                 {
                     break;
@@ -902,6 +923,12 @@ public sealed class RequestService : IRequestService
         lot.UsageStart,
         lot.ExpiryDate,
         lot.Version);
+
+    public async Task<ExpiryRunResultDto> ExpireDueLotsAsync(Guid? employeeId, Guid? actorUserId, CancellationToken ct = default)
+    {
+        var count = await _ledger.ExpireDueLotsAsync(_clock.Today, employeeId, actorUserId, ct);
+        return new ExpiryRunResultDto(_clock.Today, count);
+    }
 
     public async Task<ScheduleConversionDto> ConvertScheduleAsync(
         Guid employeeId,
@@ -1045,7 +1072,8 @@ public sealed class RequestService : IRequestService
         DateOnly occurredOn,
         Guid? createdBy,
         DateTimeOffset now,
-        string? note = null) => new()
+        string? note = null,
+        string ruleSetVersion = "v1") => new()
     {
         Id = Guid.NewGuid(),
         EmployeeId = employeeId,
@@ -1057,14 +1085,16 @@ public sealed class RequestService : IRequestService
         OccurredOn = occurredOn,
         CreatedBy = createdBy,
         Note = note,
-        RuleSetVersion = RuleSetVersion,
+        RuleSetVersion = ruleSetVersion,
         CreatedAt = now,
         Version = 0
     };
 
     public async Task<TransferRequestDto> SubmitTransferAsync(Guid employeeId, Guid submittedByUserId, SubmitTransferDto request, CancellationToken ct = default)
     {
-        if (!_allowTransfer)
+        var rules = await ResolveRulesAsync(_clock.Today, ct);
+        var allowTransfer = _rules is null ? _allowTransfer : rules.AllowTransfer;
+        if (!allowTransfer)
         {
             throw new AppErrorException(409, "Overførsel af ferie er ikke aktiveret i den aktuelle politik.");
         }
@@ -1084,21 +1114,21 @@ public sealed class RequestService : IRequestService
 
         var schedules = await GetScheduleRulesAsync(employeeId, ct);
         var hoursPerDay = GetHoursPerDay(_clock.Today, schedules);
-        var maxHours = EngineMath.Round4(5m * hoursPerDay);
+        var maxDays = rules.TransferMaxDays > 0 ? rules.TransferMaxDays : 5;
+        var maxHours = EngineMath.Round4((decimal)maxDays * hoursPerDay);
         var requestedHours = EngineMath.Round4(request.Hours);
 
         if (requestedHours > maxHours)
         {
-            throw new AppErrorException(409, $"Der kan højst overføres 5 dage ({maxHours} timer) pr. konto/periode.");
+            throw new AppErrorException(409, $"Der kan højst overføres {maxDays} dage ({maxHours} timer) pr. konto/periode.");
         }
-
         var deadline = request.Account == HolidayAccount.Weeks1To5
             ? new DateOnly(HolidayYearStartYear(_clock.Today) + 1, 12, 31)
             : new DateOnly(_clock.Today.Year, 9, 30);
 
         if (_clock.Today > deadline)
         {
-            throw new AppErrorException(409, "Fristen for overførsel er overskredet.");
+            throw new AppErrorException(409, "Fristen for overfÃ¸rsel er overskredet.");
         }
 
         // Ensure accruals are materialized and pick source lots (oldest expiry first) with enough remaining hours.
@@ -1113,7 +1143,7 @@ public sealed class RequestService : IRequestService
         var available = EngineMath.Round4(lots.Sum(l => l.RemainingHours));
         if (available < requestedHours)
         {
-            throw new AppErrorException(409, "Der er ikke nok resterende ferietimer på kontoen til overførslen.");
+            throw new AppErrorException(409, "Der er ikke nok resterende ferietimer pÃ¥ kontoen til overfÃ¸rslen.");
         }
 
         var sourceLot = lots.First();
@@ -1152,7 +1182,7 @@ public sealed class RequestService : IRequestService
 
         if (transfer.Status != RequestStatuses.Pending)
         {
-            throw new AppErrorException(409, "Kun afventende overførselsanmodninger kan behandles.");
+            throw new AppErrorException(409, "Kun afventende overfÃ¸rselsanmodninger kan behandles.");
         }
 
         var decider = await _users.GetByIdAsync(decidedByUserId, ct)
@@ -1166,7 +1196,7 @@ public sealed class RequestService : IRequestService
         {
             if (_clock.Today > transfer.DeadlineDate)
             {
-                throw new AppErrorException(409, "Fristen for overførsel er overskredet.");
+                throw new AppErrorException(409, "Fristen for overfÃ¸rsel er overskredet.");
             }
 
             await EnsureAccrualsThroughAsync(transfer.EmployeeId, _clock.Today, ct);
@@ -1197,7 +1227,7 @@ public sealed class RequestService : IRequestService
 
             if (remainingToTransfer > 0)
             {
-                throw new AppErrorException(409, "Der er ikke nok resterende ferietimer på kontoen til overførslen.");
+                throw new AppErrorException(409, "Der er ikke nok resterende ferietimer pÃ¥ kontoen til overfÃ¸rslen.");
             }
 
             var targetLot = await _ledger.GetLotByKeyAsync(transfer.EmployeeId, transfer.Account, transfer.TargetUsageStart, ct);
@@ -1258,7 +1288,7 @@ public sealed class RequestService : IRequestService
 
         if (!updated)
         {
-            throw new AppErrorException(409, "Overførselsanmodningen blev ændret under behandlingen.");
+            throw new AppErrorException(409, "OverfÃ¸rselsanmodningen blev Ã¦ndret under behandlingen.");
         }
 
         return ToDto(await _ledger.GetTransferByIdAsync(transferId, ct)
@@ -1323,3 +1353,5 @@ public sealed class RequestService : IRequestService
         decimal ProjectedAtAug31,
         IReadOnlyList<string> Violations);
 }
+
+
