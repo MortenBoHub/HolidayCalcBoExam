@@ -201,7 +201,7 @@ export function DashboardPage({ manager }: { manager: boolean }) {
               }
               busyId={busyId}
             />
-            {busyId && <p className="spinner-tekst">Gemmer �ndring�</p>}
+            {busyId && <p className="spinner-tekst">Gemmer ændring…</p>}
           </section>
         </div>
 
@@ -210,8 +210,8 @@ export function DashboardPage({ manager }: { manager: boolean }) {
           <section className="panel ansogninger">
             <div className="panel-header">
               <div>
-                <h2>Overf�rselsanmodninger</h2>
-                <p className="panel-beskrivelse">Dine anmodninger om overf�rsel af ferie.</p>
+                <h2>Overførselsanmodninger</h2>
+                <p className="panel-beskrivelse">Dine anmodninger om overførsel af ferie.</p>
               </div>
             </div>
             <TransferList transfers={transfers} />
