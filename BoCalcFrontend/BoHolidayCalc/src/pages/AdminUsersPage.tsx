@@ -1,8 +1,8 @@
 ﻿import { useCallback, useEffect, useState } from 'react'
 import { holidayCalcApi } from '../api/client'
 import { AppHeader } from '../components/AppHeader'
-import type { CreateUserRequest, EmployeeDto, UserDto } from '../types'
-import { employeeName, roleLabel } from '../utils/format'
+import type { CreateUserRequest, UserDto } from '../types'
+import { roleLabel } from '../utils/format'
 
 const EMPTY_FORM: CreateUserRequest = {
   email: '',
@@ -18,7 +18,6 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function AdminUsersPage() {
   const [users, setUsers] = useState<UserDto[]>([])
-  const [employees, setEmployees] = useState<EmployeeDto[]>([])
   const [form, setForm] = useState<CreateUserRequest>(EMPTY_FORM)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -26,29 +25,21 @@ export function AdminUsersPage() {
   const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
-    const [userList, employeeList] = await Promise.all([
-      holidayCalcApi.users(),
-      holidayCalcApi.employees(),
-    ])
+    const userList = await holidayCalcApi.users()
     setUsers(userList)
-    setEmployees(employeeList)
   }, [])
 
   useEffect(() => {
     let active = true
     async function run() {
       try {
-        const [userList, employeeList] = await Promise.all([
-          holidayCalcApi.users(),
-          holidayCalcApi.employees(),
-        ])
+        const userList = await holidayCalcApi.users()
         if (!active) return
         setUsers(userList)
-        setEmployees(employeeList)
         setError('')
       } catch (loadError: unknown) {
         if (!active) return
-        setError(errorMessage(loadError, 'Brugere kunne ikke indlaeses.'))
+        setError(errorMessage(loadError, 'Brugere kunne ikke indlæses.'))
       } finally {
         if (active) setLoading(false)
       }
@@ -142,21 +133,6 @@ export function AdminUsersPage() {
                   <option value="SystemOwner">Systemejer</option>
                 </select>
               </label>
-              <label className="felt">
-                <span>Tilknyt medarbejder (valgfri)</span>
-                <select
-                  className="input"
-                  value={form.employeeId ?? ''}
-                  onChange={(e) => setForm({ ...form, employeeId: e.target.value || null })}
-                >
-                  <option value="">Ingen</option>
-                  {employees.map((employee) => (
-                    <option key={employee.id} value={employee.id}>
-                      {employeeName(employee)} ({employee.orgEmail})
-                    </option>
-                  ))}
-                </select>
-              </label>
               <button className="knap" type="submit" disabled={saving}>
                 {saving ? 'Opretter...' : 'Opret bruger'}
               </button>
@@ -166,7 +142,7 @@ export function AdminUsersPage() {
           <section className="panel">
             <h2 className="panel-titel panel-titel-lille">Eksisterende brugere</h2>
             {loading ? (
-              <p className="panel-tekst">Indlaeser...</p>
+              <p className="panel-tekst">Indlæser...</p>
             ) : (
               <div className="tabel-wrap">
                 <table className="tabel">
@@ -175,21 +151,16 @@ export function AdminUsersPage() {
                       <th>Email</th>
                       <th>Navn</th>
                       <th>Rolle</th>
-                      <th>Medarbejder</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((user) => {
-                      const employee = employees.find((e) => e.id === user.employeeId)
-                      return (
-                        <tr key={user.id}>
-                          <td>{user.email}</td>
-                          <td>{user.displayName}</td>
-                          <td>{roleLabel(user.role)}</td>
-                          <td>{employee ? employeeName(employee) : '-'}</td>
-                        </tr>
-                      )
-                    })}
+                    {users.map((user) => (
+                      <tr key={user.id}>
+                        <td>{user.email}</td>
+                        <td>{user.displayName}</td>
+                        <td>{roleLabel(user.role)}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
