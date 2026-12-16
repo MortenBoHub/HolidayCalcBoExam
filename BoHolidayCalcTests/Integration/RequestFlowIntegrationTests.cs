@@ -25,7 +25,7 @@ public sealed class RequestFlowIntegrationTests
             users,
             schedules,
             ledger,
-            new FakeClock(new DateOnly(2026, 12, 14)));
+            new FakeClock(new DateOnly(2026, 8, 1)));
 
         var department = await departments.GetByNameAsync("Erhverv")
                          ?? throw new InvalidOperationException("Seed department 'Erhverv' is missing.");
@@ -68,7 +68,7 @@ public sealed class RequestFlowIntegrationTests
         var before = await service.GetBalanceAsync(employee.Id);
         var preview = await service.PreviewAsync(
             employee.Id,
-            new PreviewRequestDto(HolidayAccount.Weeks1To5, new DateOnly(2026, 12, 15), new DateOnly(2026, 12, 18)));
+            new PreviewRequestDto(HolidayAccount.Weeks1To5, new DateOnly(2026, 8, 10), new DateOnly(2026, 8, 13)));
 
         Assert.Empty(preview.Violations);
         Assert.Equal(32m, preview.CostHours);
@@ -78,8 +78,8 @@ public sealed class RequestFlowIntegrationTests
             owner.Id,
             new SubmitRequestDto(
                 HolidayAccount.Weeks1To5,
-                new DateOnly(2026, 12, 15),
-                new DateOnly(2026, 12, 18),
+                new DateOnly(2026, 8, 10),
+                new DateOnly(2026, 8, 13),
                 "Integration test"));
 
         Assert.Equal("Pending", submitted.Status);
@@ -98,8 +98,8 @@ public sealed class RequestFlowIntegrationTests
             owner.Id,
             new SubmitRequestDto(
                 HolidayAccount.Weeks1To5,
-                new DateOnly(2026, 12, 21),
-                new DateOnly(2026, 12, 22),
+                new DateOnly(2026, 8, 17),
+                new DateOnly(2026, 8, 18),
                 "Reject test"));
 
         var afterSecondSubmit = await service.GetBalanceAsync(employee.Id);

@@ -9,6 +9,7 @@ using BoHolidayCalcService.service.Common;
 using BoHolidayCalcService.service.Engine;
 using BoHolidayCalcService.service.Org;
 using BoHolidayCalcService.service.Requests;
+using BoHolidayCalcService.service.Rules;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +35,7 @@ builder.Services.AddSingleton<IDepartmentRepository>(_ => new DepartmentReposito
 builder.Services.AddSingleton<IEmployeeRepository>(_ => new EmployeeRepository(connectionString));
 builder.Services.AddSingleton<IWorkScheduleRepository>(_ => new WorkScheduleRepository(connectionString));
 builder.Services.AddSingleton<IHolidayLedgerRepository>(_ => new HolidayLedgerRepository(connectionString));
+builder.Services.AddSingleton<IRulesRepository>(_ => new RulesRepository(connectionString));
 builder.Services.AddSingleton<IClock, SystemClock>();
 
 builder.Services.AddSingleton<IAuthService>(sp => new AuthService(
@@ -49,12 +51,18 @@ builder.Services.AddSingleton<IOrgService>(sp => new OrgService(
     sp.GetRequiredService<IRequestService>(),
     builder.Configuration["OrgEmailDomain"]));
 
+builder.Services.AddSingleton<IRulesService>(sp => new RulesService(
+    sp.GetRequiredService<IRulesRepository>(),
+    sp.GetRequiredService<IHolidayLedgerRepository>()));
+
 builder.Services.AddSingleton<IRequestService>(sp => new RequestService(
     sp.GetRequiredService<IEmployeeRepository>(),
     sp.GetRequiredService<IUserRepository>(),
     sp.GetRequiredService<IWorkScheduleRepository>(),
     sp.GetRequiredService<IHolidayLedgerRepository>(),
-    sp.GetRequiredService<IClock>()));
+    sp.GetRequiredService<IClock>(),
+    allowTransfer: false,
+    rules: sp.GetRequiredService<IRulesService>()));
 
 builder.Services.AddSingleton<ICalendarService>(sp => new CalendarService(
     sp.GetRequiredService<IHolidayLedgerRepository>(),
@@ -77,6 +85,9 @@ using (var scope = app.Services.CreateScope())
 
     var org = scope.ServiceProvider.GetRequiredService<IOrgService>();
     await org.SeedAsync();
+
+    var rules = scope.ServiceProvider.GetRequiredService<IRulesService>();
+    await rules.SeedAsync();
 }
 
 app.Use(async (context, next) =>
@@ -105,6 +116,7 @@ app.MapAuthEndpoints();
 app.MapOrgEndpoints();
 app.MapRequestEndpoints();
 app.MapCalendarEndpoints();
+app.MapRulesEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();

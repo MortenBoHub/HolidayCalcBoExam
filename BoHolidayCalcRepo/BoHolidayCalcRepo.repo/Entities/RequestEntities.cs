@@ -188,6 +188,7 @@ public static class LedgerEntryTypes
     public const string TransferOut = "TransferOut";
     public const string TransferIn = "TransferIn";
     public const string ScheduleChangeAdjustment = "ScheduleChangeAdjustment";
+    public const string Expiry = "Expiry";
 }
 
 public static class CalendarDayTypes

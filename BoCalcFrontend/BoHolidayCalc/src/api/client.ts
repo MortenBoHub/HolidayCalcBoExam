@@ -147,4 +147,19 @@ export const holidayCalcApi = {
     call<TransferRequestDto>(api.instance.post('/transfers/' + id + '/approve', data)),
   rejectTransfer: (id: string, data: { note?: string | null }) =>
     call<TransferRequestDto>(api.instance.post('/transfers/' + id + '/reject', data)),
+  expireDueLots: (employeeId?: string) =>
+    call<import('../types').ExpiryRunResultDto>(api.instance.post('/admin/expire', null, { params: employeeId ? { employeeId } : undefined })),
+  calendarDays: (year?: number) =>
+    call<import('../types').CalendarDayAdminDto[]>(api.instance.get('/calendar-days', { params: year ? { year } : undefined })),
+  upsertCalendarDay: (data: { date: string; type: string; label?: string | null }) =>
+    call<import('../types').CalendarDayAdminDto>(api.instance.post('/calendar-days', data)),
+  deleteCalendarDay: (date: string) =>
+    call<void>(api.instance.delete('/calendar-days/' + date)),
+  presets: () => call<import('../types').PresetDto[]>(api.instance.get('/presets')),
+  ruleSets: () => call<import('../types').RuleSetDto[]>(api.instance.get('/rule-sets')),
+  createRuleSet: (data: { name: string; presetKey?: string | null; isActive: boolean }) =>
+    call<import('../types').RuleSetDto>(api.instance.post('/rule-sets', data)),
+  ruleSetParameters: (id: string) => call<import('../types').RuleParameterDto[]>(api.instance.get('/rule-sets/' + id + '/parameters')),
+  addRuleSetParameter: (id: string, data: { key: string; value: string; effectiveFrom: string }) =>
+    call<import('../types').RuleParameterDto>(api.instance.post('/rule-sets/' + id + '/parameters', data)),
 }
