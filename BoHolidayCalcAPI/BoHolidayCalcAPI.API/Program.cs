@@ -14,6 +14,12 @@ using BoHolidayCalcService.service.Obstacles;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 var connectionString = builder.Configuration.GetConnectionString("Default");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
@@ -21,8 +27,17 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddOpenApi();
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (allowedOrigins is null || allowedOrigins.Length == 0)
+{
+    var raw = builder.Configuration["Cors:AllowedOrigins"];
+    allowedOrigins = string.IsNullOrWhiteSpace(raw)
+        ? ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"]
+        : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
 builder.Services.AddCors(options => options.AddPolicy("Client", policy => policy
-    .WithOrigins("http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174")
+    .WithOrigins(allowedOrigins)
     .AllowAnyHeader()
     .AllowAnyMethod()));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -118,7 +133,10 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Client");
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseHttpsRedirection();
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PORT")))
+{
+    app.UseHttpsRedirection();
+}
 
 app.MapAuthEndpoints();
 app.MapOrgEndpoints();

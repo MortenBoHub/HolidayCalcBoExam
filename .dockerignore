@@ -1,0 +1,14 @@
+﻿**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.git/
+.github/
+.vs/
+.vscode/
+ex3img/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
