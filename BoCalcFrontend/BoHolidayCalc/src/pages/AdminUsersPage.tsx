@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useState } from 'react'
 import { holidayCalcApi } from '../api/client'
 import { AppHeader } from '../components/AppHeader'
+import { useAuth } from '../auth/useAuth'
 import type { CreateUserRequest, UserDto } from '../types'
 import { roleLabel } from '../utils/format'
 
@@ -17,10 +18,12 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function AdminUsersPage() {
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<UserDto[]>([])
   const [form, setForm] = useState<CreateUserRequest>(EMPTY_FORM)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
@@ -60,7 +63,7 @@ export function AdminUsersPage() {
         ...form,
         email: form.email.trim(),
         displayName: form.displayName.trim(),
-        employeeId: form.employeeId || null,
+        employeeId: null,
       }
       const created = await holidayCalcApi.createUser(payload)
       setMessage(`Bruger oprettet: ${created.email}`)
@@ -74,6 +77,28 @@ export function AdminUsersPage() {
     }
   }
 
+  async function handleDelete(user: UserDto) {
+    if (user.id === currentUser?.id) {
+      setError('Du kan ikke slette din egen bruger.')
+      return
+    }
+    const ok = window.confirm(`Slet brugeren ${user.displayName} (${user.email})?`)
+    if (!ok) return
+
+    setDeletingId(user.id)
+    setError('')
+    setMessage('')
+    try {
+      await holidayCalcApi.deleteUser(user.id)
+      setMessage(`Bruger slettet: ${user.email}`)
+      await load()
+    } catch (deleteError: unknown) {
+      setError(errorMessage(deleteError, 'Brugeren kunne ikke slettes.'))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <div className="side">
       <AppHeader />
@@ -81,7 +106,7 @@ export function AdminUsersPage() {
         <section className="panel">
           <p className="panel-label">Admin</p>
           <h1 className="panel-titel">Brugere</h1>
-          <p className="panel-tekst">Systemejeren kan oprette login-brugere her.</p>
+          <p className="panel-tekst">Systemejeren kan oprette og slette login-brugere her.</p>
           {message && <p className="besked besked-ok">{message}</p>}
           {error && <p className="besked besked-fejl">{error}</p>}
         </section>
@@ -143,24 +168,45 @@ export function AdminUsersPage() {
             <h2 className="panel-titel panel-titel-lille">Eksisterende brugere</h2>
             {loading ? (
               <p className="panel-tekst">Indlæser...</p>
+            ) : users.length === 0 ? (
+              <p className="panel-tekst">Ingen brugere fundet.</p>
             ) : (
               <div className="tabel-wrap">
-                <table className="tabel">
+                <table className="tabel brugere-tabel">
                   <thead>
                     <tr>
-                      <th>Email</th>
                       <th>Navn</th>
+                      <th>Email</th>
                       <th>Rolle</th>
+                      <th className="tabel-hoejre">Handling</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((user) => (
-                      <tr key={user.id}>
-                        <td>{user.email}</td>
-                        <td>{user.displayName}</td>
-                        <td>{roleLabel(user.role)}</td>
-                      </tr>
-                    ))}
+                    {users.map((user) => {
+                      const isSelf = user.id === currentUser?.id
+                      return (
+                        <tr key={user.id}>
+                          <td>
+                            <div className="bruger-navn">{user.displayName}</div>
+                          </td>
+                          <td className="bruger-email">{user.email}</td>
+                          <td>
+                            <span className="bruger-rolle">{roleLabel(user.role)}</span>
+                          </td>
+                          <td className="tabel-hoejre">
+                            <button
+                              type="button"
+                              className="knap knap-lille knap-fare"
+                              onClick={() => void handleDelete(user)}
+                              disabled={isSelf || deletingId === user.id}
+                              title={isSelf ? 'Du kan ikke slette din egen bruger' : 'Slet bruger'}
+                            >
+                              {deletingId === user.id ? 'Sletter...' : 'Slet'}
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

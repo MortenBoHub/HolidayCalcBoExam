@@ -99,6 +99,21 @@ public static class AuthEndpointExtensions
             .RequireAuthorization(SystemOwnerPolicy)
             .WithName("CreateUser");
 
+        app.MapDelete("/users/{id:guid}", async (Guid id, HttpContext context, IAuthService auth, CancellationToken ct) =>
+        {
+            var idValue = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                          ?? context.User.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub);
+            if (!Guid.TryParse(idValue, out var currentUserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            await auth.DeleteUserAsync(id, currentUserId, ct);
+            return Results.NoContent();
+        })
+            .RequireAuthorization(SystemOwnerPolicy)
+            .WithName("DeleteUser");
+
         return app;
     }
 }

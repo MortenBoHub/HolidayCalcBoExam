@@ -1121,3 +1121,44 @@ p {
     font-size: 13px;
   }
 }
+
+/* Admin users */
+.brugere-tabel th,
+.brugere-tabel td {
+  vertical-align: middle;
+}
+.tabel-hoejre {
+  text-align: right;
+  white-space: nowrap;
+}
+.bruger-navn {
+  font-weight: 600;
+}
+.bruger-email {
+  color: #4b5563;
+  word-break: break-word;
+}
+.bruger-rolle {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #334155;
+  font-size: 0.9rem;
+}
+.knap-lille {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+}
+.knap-fare {
+  background: #fff5f5;
+  color: #b42318;
+  border: 1px solid #f2caca;
+}
+.knap-fare:hover:not(:disabled) {
+  background: #fde8e8;
+}
+.knap-fare:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

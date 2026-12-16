@@ -16,6 +16,7 @@ public interface IAuthService
     Task<UserDto?> GetUserAsync(Guid id, CancellationToken ct = default);
     Task<List<UserDto>> GetUsersAsync(CancellationToken ct = default);
     Task<UserDto> CreateUserAsync(CreateUserRequest request, CancellationToken ct = default);
+    Task DeleteUserAsync(Guid id, Guid currentUserId, CancellationToken ct = default);
     Task SeedDemoUsersAsync(CancellationToken ct = default);
 }
 
@@ -139,6 +140,32 @@ public sealed class AuthService : IAuthService
         }
 
         return UserDtoMapper.ToDto(user);
+    }
+
+    public async Task DeleteUserAsync(Guid id, Guid currentUserId, CancellationToken ct = default)
+    {
+        if (id == currentUserId)
+        {
+            throw new AppErrorException(400, "Du kan ikke slette din egen bruger.");
+        }
+
+        var user = await _users.GetByIdAsync(id, ct);
+        if (user is null)
+        {
+            throw new AppErrorException(404, "Brugeren blev ikke fundet.");
+        }
+
+        if (user.IsActive && user.Role == UserRoles.SystemOwner)
+        {
+            var users = await _users.GetAllAsync(ct);
+            var activeOwners = users.Count(u => u.IsActive && u.Role == UserRoles.SystemOwner);
+            if (activeOwners <= 1)
+            {
+                throw new AppErrorException(409, "Den sidste aktive systemejer kan ikke slettes.");
+            }
+        }
+
+        await _users.DeleteAsync(id, ct);
     }
 
     private static bool IsAllowedRole(string role) =>

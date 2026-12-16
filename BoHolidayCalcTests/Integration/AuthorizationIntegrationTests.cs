@@ -172,6 +172,47 @@ public sealed class AuthorizationIntegrationTests : IClassFixture<AuthorizationI
         Assert.Equal(HttpStatusCode.BadRequest, invalidRole.StatusCode);
     }
 
+    [Fact]
+    public async Task Owner_CanDeleteUser_ButCannotDeleteSelf_AndEmployeeCannotDelete()
+    {
+        using var client = _factory.CreateClient();
+        var (ownerToken, _) = await LoginAsync(client, "owner@businessesbjerg.com", "ChangeMe123!");
+        var (employeeToken, _) = await LoginAsync(client, "employee@businessesbjerg.com", "ChangeMe123!");
+
+        var email = $"delete-me-{Guid.NewGuid():N}@businessesbjerg.com";
+        var createRes = await PostJsonAsync(client, "/users", ownerToken, new
+        {
+            email,
+            displayName = "Delete Me",
+            password = "ChangeMe123!",
+            role = "Employee",
+            employeeId = (Guid?)null
+        });
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var created = await createRes.Content.ReadFromJsonAsync<UserDto>(JsonOptions);
+        Assert.NotNull(created);
+
+        var asEmployee = await DeleteAsync(client, $"/users/{created!.Id}", employeeToken);
+        Assert.Equal(HttpStatusCode.Forbidden, asEmployee.StatusCode);
+
+        var asOwner = await DeleteAsync(client, $"/users/{created.Id}", ownerToken);
+        Assert.Equal(HttpStatusCode.NoContent, asOwner.StatusCode);
+
+        var usersRes = await GetAsync(client, "/users", ownerToken);
+        usersRes.EnsureSuccessStatusCode();
+        var users = await usersRes.Content.ReadFromJsonAsync<List<UserDto>>(JsonOptions);
+        Assert.NotNull(users);
+        Assert.DoesNotContain(users!, u => u.Id == created.Id);
+
+        // Owner cannot delete self
+        var meRes = await GetAsync(client, "/auth/me", ownerToken);
+        meRes.EnsureSuccessStatusCode();
+        var me = await meRes.Content.ReadFromJsonAsync<UserDto>(JsonOptions);
+        Assert.NotNull(me);
+        var deleteSelf = await DeleteAsync(client, $"/users/{me!.Id}", ownerToken);
+        Assert.Equal(HttpStatusCode.BadRequest, deleteSelf.StatusCode);
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
 
     private static async Task<(string token, string role)> LoginAsync(HttpClient client, string email, string password)
@@ -196,6 +237,13 @@ public sealed class AuthorizationIntegrationTests : IClassFixture<AuthorizationI
         using var req = new HttpRequestMessage(HttpMethod.Post, url);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Content = JsonContent.Create(body);
+        return await client.SendAsync(req);
+    }
+
+    private static async Task<HttpResponseMessage> DeleteAsync(HttpClient client, string url, string token)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Delete, url);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await client.SendAsync(req);
     }
 
