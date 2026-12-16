@@ -934,8 +934,46 @@ p {
   color: var(--primary);
 }
 
-.inbox-panel {
-  margin-bottom: 24px;
+.inbox-ruder {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.inbox-rude {
+  display: flex;
+  flex-direction: column;
+  height: 620px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inbox-rude > .panel-header {
+  flex: 0 0 auto;
+  margin-bottom: 16px;
+}
+
+.inbox-rude > :not(.panel-header) {
+  min-height: 0;
+  overflow: auto;
+}
+
+.inbox-rude .inbox-liste,
+.inbox-rude .medarbejder-liste,
+.inbox-rude .saldo-kort,
+.inbox-rude .detalj-sektion {
+  padding-right: 4px;
+}
+
+.inbox-rude .inbox-liste,
+.inbox-rude .medarbejder-liste,
+.inbox-rude .inbox-rude-indhold {
+  flex: 1 1 auto;
+}
+
+.inbox-rude .detalj-sektion {
+  overflow: visible;
 }
 
 .inbox-liste {
@@ -972,13 +1010,6 @@ p {
 
 .inbox-emne-begrundelse {
   margin-top: 8px;
-}
-
-.inbox-grid {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
 }
 
 .medarbejder-liste {
@@ -1132,8 +1163,12 @@ p {
 }
 
 @media (max-width: 1050px) {
-  .inbox-grid {
+  .inbox-ruder {
     grid-template-columns: 1fr;
+  }
+
+  .inbox-rude {
+    height: 460px;
   }
 
   .medarbejder-liste {
