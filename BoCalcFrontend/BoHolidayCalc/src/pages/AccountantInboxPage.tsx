@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { HolidayAccount } from '../api/api'
 import { holidayCalcApi } from '../api/client'
 import { AppHeader } from '../components/AppHeader'
+import { useAuth } from '../auth/useAuth'
 import { BalanceCard } from '../components/BalanceCard'
 import { LedgerTable } from '../components/LedgerTable'
 import { RequestList } from '../components/RequestList'
@@ -14,6 +15,7 @@ import type {
   HolidayRequestDto,
   InboxRequestDto,
   LedgerEntryDto,
+  UserDto,
 } from '../types'
 import {
   accountLabel,
@@ -42,6 +44,8 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function AccountantInboxPage() {
+  const { user: currentUser } = useAuth()
+  const [users, setUsers] = useState<UserDto[]>([])
   const [employees, setEmployees] = useState<EmployeeDto[]>([])
   const [departments, setDepartments] = useState<DepartmentDto[]>([])
   const [inbox, setInbox] = useState<InboxRequestDto[]>([])
@@ -56,16 +60,20 @@ export function AccountantInboxPage() {
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null)
   const [pendingTransfers, setPendingTransfers] = useState<import('../types').TransferRequestDto[]>([])
 
   const loadAll = useCallback(async () => {
     try {
-      const [employeeList, departmentList] = await Promise.all([
+      const isOwner = currentUser?.role === 'SystemOwner'
+      const [employeeList, departmentList, userList] = await Promise.all([
         holidayCalcApi.employees(),
         holidayCalcApi.departments(),
+        isOwner ? holidayCalcApi.users() : Promise.resolve([] as UserDto[]),
       ])
       setEmployees(employeeList)
       setDepartments(departmentList)
+      setUsers(userList)
       const transfers = await holidayCalcApi.pendingTransfers()
       setPendingTransfers(transfers)
 
@@ -107,7 +115,7 @@ export function AccountantInboxPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [currentUser])
 
   const loadDetails = useCallback(async (employeeId: string) => {
     setDetailLoading(true)
@@ -145,6 +153,29 @@ export function AccountantInboxPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [selectedEmployeeId, loadDetails])
+
+  async function handleDeleteUser(user: UserDto) {
+    if (user.id === currentUser?.id) {
+      setError('Du kan ikke slette din egen bruger.')
+      return
+    }
+    if (!window.confirm(`Slet brugeren ${user.displayName} (${user.email})?`)) {
+      return
+    }
+    setDeletingUserId(user.id)
+    setError('')
+    try {
+      await holidayCalcApi.deleteUser(user.id)
+      if (selectedEmployeeId === user.employeeId) {
+        setSelectedEmployeeId(null)
+      }
+      await loadAll()
+    } catch (deleteError: unknown) {
+      setError(errorMessage(deleteError, 'Brugeren kunne ikke slettes.'))
+    } finally {
+      setDeletingUserId(null)
+    }
+  }
 
   async function handleScheduleChange(input: import('../types').WorkScheduleInput) {
     if (!selectedEmployeeId) {
@@ -329,25 +360,49 @@ export function AccountantInboxPage() {
             <div className="medarbejder-liste">
               {employees.map((employee) => {
                 const active = employee.id === selectedEmployeeId
+                const linkedUser = users.find(
+                  (user) =>
+                    user.employeeId === employee.id ||
+                    user.email.toLowerCase() === employee.orgEmail.toLowerCase(),
+                )
                 return (
-                  <button
-                    type="button"
+                  <div
                     key={employee.id}
                     className={
                       active
                         ? 'medarbejder-valg medarbejder-valg-aktiv'
                         : 'medarbejder-valg'
                     }
-                    onClick={() => setSelectedEmployeeId(employee.id)}
                   >
-                    <span className="medarbejder-navn">
-                      {employeeName(employee)}
-                    </span>
-                    <span className="medarbejder-email">{employee.orgEmail}</span>
-                    {!employee.isActive && (
-                      <span className="medarbejder-inaktiv">Inaktiv</span>
+                    <button
+                      type="button"
+                      className="medarbejder-vaelg-knap"
+                      onClick={() => setSelectedEmployeeId(employee.id)}
+                    >
+                      <span className="medarbejder-navn">
+                        {employeeName(employee)}
+                      </span>
+                      <span className="medarbejder-email">{employee.orgEmail}</span>
+                      {!employee.isActive && (
+                        <span className="medarbejder-inaktiv">Inaktiv</span>
+                      )}
+                    </button>
+                    {currentUser?.role === 'SystemOwner' && linkedUser && (
+                      <button
+                        type="button"
+                        className="knap knap-lille knap-fare medarbejder-slet"
+                        disabled={linkedUser.id === currentUser?.id || deletingUserId === linkedUser.id}
+                        title={
+                          linkedUser.id === currentUser?.id
+                            ? 'Du kan ikke slette din egen bruger'
+                            : 'Slet bruger'
+                        }
+                        onClick={() => void handleDeleteUser(linkedUser)}
+                      >
+                        {deletingUserId === linkedUser.id ? '...' : 'Slet'}
+                      </button>
                     )}
-                  </button>
+                  </div>
                 )
               })}
             </div>
