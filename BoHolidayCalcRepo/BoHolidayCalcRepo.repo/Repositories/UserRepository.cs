@@ -44,4 +44,10 @@ public sealed class UserRepository : IUserRepository
         await using var db = new HolidayCalcDataConnection(_connectionString);
         await db.UpdateAsync(user, token: ct);
     }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var db = new HolidayCalcDataConnection(_connectionString);
+        await db.GetTable<UserEntity>().Where(u => u.Id == id).DeleteAsync(ct);
+    }
 }

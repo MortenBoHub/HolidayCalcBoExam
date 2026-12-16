@@ -9,4 +9,5 @@ public interface IUserRepository
     Task<List<UserEntity>> GetAllAsync(CancellationToken ct = default);
     Task InsertAsync(UserEntity user, CancellationToken ct = default);
     Task UpdateAsync(UserEntity user, CancellationToken ct = default);
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
 }

@@ -106,6 +106,7 @@ export const holidayCalcApi = {
   me: () => call<UserDto>(api.auth.getCurrentUser()),
   users: () => call<UserDto[]>(api.instance.get('/users')),
   createUser: (data: CreateUserRequest) => call<UserDto>(api.instance.post('/users', data)),
+  deleteUser: (id: string) => call<void>(api.instance.delete(`/users/${id}`)),
   departments: () => call<DepartmentDto[]>(api.departments.getDepartments()),
   employees: () => call<EmployeeDto[]>(api.employees.getEmployees()),
   employee: (id: string) => call<EmployeeDto>(api.employees.getEmployee(id)),
