@@ -375,7 +375,7 @@ export function AccountantInboxPage() {
                     : 'Vælg medarbejder'}
                 </h2>
                 <p className="panel-beskrivelse">
-                  {selectedDepartment?.name ?? '—'} · Saldo, ansøgninger og ledger
+                  {selectedDepartment?.name ?? '-'} · Saldo, ansøgninger og ledger
                 </p>
               </div>
               {detailLoading && <span className="spinner-tekst">Indlæser…</span>}

@@ -1039,42 +1039,71 @@ p {
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 12px;
+  background: var(--surface);
 }
 
 .ledger-tabel table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
 }
 
 .ledger-tabel th,
 .ledger-tabel td {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   text-align: left;
-  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .ledger-tabel th {
-  background: var(--surface-muted);
+  background: #f7f9fc;
   color: var(--text-muted);
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
-.ledger-tabel th:last-child,
-.ledger-tabel td:last-child {
+.ledger-tabel tbody tr:hover {
+  background: #fafcff;
+}
+
+.ledger-tabel tbody tr:last-child td {
   border-bottom: 0;
 }
 
 .ledger-tabel .tal {
   text-align: right;
+  white-space: nowrap;
+}
+
+.ledger-tabel td {
+  white-space: nowrap;
+}
+
+.ledger-tabel td.ledger-note {
+  white-space: normal;
+  min-width: 220px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ledger-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .ledger-type {
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .ledger-type-accrual {

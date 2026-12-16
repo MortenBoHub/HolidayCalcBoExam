@@ -1,4 +1,4 @@
-import type { LedgerEntryDto } from '../types'
+﻿import type { LedgerEntryDto } from '../types'
 import {
   accountLabel,
   entryTypeClass,
@@ -9,7 +9,7 @@ import {
 
 export function LedgerTable({ entries }: { entries: LedgerEntryDto[] }) {
   if (entries.length === 0) {
-    return <p className="tom-liste">Der er endnu ingen poster i ledgers.</p>
+    return <p className="tom-liste">Der er endnu ingen poster i ledgeren.</p>
   }
 
   return (
@@ -35,9 +35,9 @@ export function LedgerTable({ entries }: { entries: LedgerEntryDto[] }) {
                   {entryTypeLabel(entry.entryType)}
                 </span>
               </td>
-              <td className="tal">{formatDecimal(entry.hours)}</td>
-              <td>{entry.requestId ? 'Ja' : 'Nej'}</td>
-              <td>{entry.note ?? '-'}</td>
+              <td className="tal ledger-timer">{formatDecimal(entry.hours)}</td>
+              <td>{entry.requestId ? 'Ja' : '—'}</td>
+              <td className="ledger-note">{entry.note ?? '—'}</td>
             </tr>
           ))}
         </tbody>
