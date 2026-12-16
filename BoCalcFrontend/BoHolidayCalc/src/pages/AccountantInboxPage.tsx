@@ -246,81 +246,80 @@ export function AccountantInboxPage() {
 
         {error && <p className="fejl">{error}</p>}
 
-        <section className="panel inbox-panel">
-          <div className="panel-header">
-            <div>
-              <h2>Afventende ansøgninger og annulleringer</h2>
-              <p className="panel-beskrivelse">
-                {inbox.length === 0
-                  ? 'Der er ingen ansøgninger, der venter på beslutning.'
-                  : `${inbox.length} ansøgning(er) venter på beslutning.`}
-              </p>
+        <div className="inbox-ruder">
+          <section className="panel inbox-rude">
+            <div className="panel-header">
+              <div>
+                <h2>Afventende ansøgninger og annulleringer</h2>
+                <p className="panel-beskrivelse">
+                  {inbox.length === 0
+                    ? 'Der er ingen ansøgninger, der venter på beslutning.'
+                    : `${inbox.length} ansøgning(er) venter på beslutning.`}
+                </p>
+              </div>
             </div>
-          </div>
 
-          {inbox.length === 0 ? (
-            <p className="tom-liste">Indbakken er tom.</p>
-          ) : (
-            <div className="inbox-liste">
-              {inbox.map((request) => (
-                <article className="inbox-emne" key={request.id}>
-                  <div className="inbox-emne-hoved">
-                    <div>
-                      <p className="inbox-emne-medarbejder">{request.employeeName}</p>
-                      <p className="inbox-emne-detaljer">
-                        {request.departmentName} · {accountLabel(request.account)}
-                        {' · '}
-                        {request.status === 'CancellationPending'
-                          ? 'Anmodning om annullering'
-                          : 'Ferieansøgning'}
-                      </p>
-                      <p className="inbox-emne-periode">
-                        {formatPeriod(request.from, request.to)}
-                      </p>
-                      {request.cancellationReason && (
-                        <p className="inbox-emne-begrundelse">
-                          Begrundelse: {request.cancellationReason}
+            {inbox.length === 0 ? (
+              <p className="tom-liste">Indbakken er tom.</p>
+            ) : (
+              <div className="inbox-liste">
+                {inbox.map((request) => (
+                  <article className="inbox-emne" key={request.id}>
+                    <div className="inbox-emne-hoved">
+                      <div>
+                        <p className="inbox-emne-medarbejder">{request.employeeName}</p>
+                        <p className="inbox-emne-detaljer">
+                          {request.departmentName} · {accountLabel(request.account)}
+                          {' · '}
+                          {request.status === 'CancellationPending'
+                            ? 'Anmodning om annullering'
+                            : 'Ferieansøgning'}
                         </p>
-                      )}
+                        <p className="inbox-emne-periode">
+                          {formatPeriod(request.from, request.to)}
+                        </p>
+                        {request.cancellationReason && (
+                          <p className="inbox-emne-begrundelse">
+                            Begrundelse: {request.cancellationReason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="an-soegning-tal">
+                        <strong>{formatDecimal(request.costHours)}</strong>
+                        <span>timer</span>
+                      </div>
+                      <span className={statusClass(request.status)}>
+                        {statusLabel(request.status)}
+                      </span>
                     </div>
-                    <div className="an-soegning-tal">
-                      <strong>{formatDecimal(request.costHours)}</strong>
-                      <span>timer</span>
+                    <div className="an-soegning-handlinger">
+                      <button
+                        type="button"
+                        className="knap knap-godkend"
+                        disabled={busyId === request.id}
+                        onClick={() => void handleDecide(request, true)}
+                      >
+                        {request.status === 'CancellationPending'
+                          ? 'Godkend annullering'
+                          : 'Godkend'}
+                      </button>
+                      <button
+                        type="button"
+                        className="knap knap-afvis"
+                        disabled={busyId === request.id}
+                        onClick={() => void handleDecide(request, false)}
+                      >
+                        {request.status === 'CancellationPending'
+                          ? 'Afvis annullering'
+                          : 'Afvis'}
+                      </button>
                     </div>
-                    <span className={statusClass(request.status)}>
-                      {statusLabel(request.status)}
-                    </span>
-                  </div>
-                  <div className="an-soegning-handlinger">
-                    <button
-                      type="button"
-                      className="knap knap-godkend"
-                      disabled={busyId === request.id}
-                      onClick={() => void handleDecide(request, true)}
-                    >
-                      {request.status === 'CancellationPending'
-                        ? 'Godkend annullering'
-                        : 'Godkend'}
-                    </button>
-                    <button
-                      type="button"
-                      className="knap knap-afvis"
-                      disabled={busyId === request.id}
-                      onClick={() => void handleDecide(request, false)}
-                    >
-                      {request.status === 'CancellationPending'
-                        ? 'Afvis annullering'
-                        : 'Afvis'}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="inbox-grid">
-          <aside className="panel medarbejder-panel">
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          <aside className="panel inbox-rude medarbejder-panel">
             <div className="panel-header">
               <div>
                 <h2>Medarbejdere</h2>
@@ -354,7 +353,7 @@ export function AccountantInboxPage() {
             </div>
           </aside>
 
-          <section className="panel">
+          <section className="panel inbox-rude">
             <div className="panel-header">
               <div>
                 <h2>Afventende overførsler</h2>
@@ -366,7 +365,7 @@ export function AccountantInboxPage() {
             <TransferList transfers={pendingTransfers} manager={true} busyId={busyId} onDecide={(id, approve) => void handleTransferDecision(id, approve)} />
           </section>
 
-          <section className="panel medarbejder-detaljer">
+          <section className="panel inbox-rude medarbejder-detaljer">
             <div className="panel-header">
               <div>
                 <h2>
@@ -384,7 +383,7 @@ export function AccountantInboxPage() {
             {!selectedEmployee ? (
               <p className="tom-liste">Vælg en medarbejder for at se detaljer.</p>
             ) : (
-              <>
+              <div className="inbox-rude-indhold">
                 <div className="saldo-kort saldo-kort-kompakt">
                   <BalanceCard
                     title="Uger 1–5"
@@ -430,7 +429,7 @@ export function AccountantInboxPage() {
                   <h3>Ledger</h3>
                   <LedgerTable entries={ledger} />
                 </div>
-              </>
+              </div>
             )}
           </section>
         </div>
