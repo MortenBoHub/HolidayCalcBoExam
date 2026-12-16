@@ -52,7 +52,7 @@ export function AppHeader() {
               isActive ? 'topnav-link topnav-link-aktiv' : 'topnav-link'
             }
           >
-            Brugere
+            Opret bruger
           </NavLink>
         )}
         <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>
