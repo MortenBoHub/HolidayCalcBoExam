@@ -2,6 +2,7 @@
   - type: web
     name: boholidaycalc-api
     runtime: docker
+    branch: main
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
@@ -22,6 +23,7 @@
   - type: web
     name: boholidaycalc-web
     runtime: static
+    branch: main
     rootDir: BoCalcFrontend/BoHolidayCalc
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
