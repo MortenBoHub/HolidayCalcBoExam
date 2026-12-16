@@ -167,13 +167,13 @@ export function AccountantInboxPage() {
     setBusyId(id)
     setError('')
     try {
-      const note = approve ? 'Overf�rsel godkendt fra indbakken' : 'Overf�rsel afvist fra indbakken'
+      const note = approve ? 'Overførsel godkendt fra indbakken' : 'Overførsel afvist fra indbakken'
       if (approve) await holidayCalcApi.approveTransfer(id, { note })
       else await holidayCalcApi.rejectTransfer(id, { note })
       await loadAll()
       if (selectedEmployeeId) await loadDetails(selectedEmployeeId)
     } catch (decisionError: unknown) {
-      setError(errorMessage(decisionError, 'Overf�rselsbeslutningen kunne ikke gemmes.'))
+      setError(errorMessage(decisionError, 'Overførselsbeslutningen kunne ikke gemmes.'))
     } finally {
       setBusyId(null)
     }
@@ -357,9 +357,9 @@ export function AccountantInboxPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Afventende overf�rsler</h2>
+                <h2>Afventende overførsler</h2>
                 <p className="panel-beskrivelse">
-                  {pendingTransfers.length === 0 ? 'Ingen afventende overf�rselsanmodninger.' : pendingTransfers.length + ' overf�rsel(er) venter p� beslutning.'}
+                  {pendingTransfers.length === 0 ? 'Ingen afventende overførselsanmodninger.' : pendingTransfers.length + ' overførsel(er) venter på beslutning.'}
                 </p>
               </div>
             </div>

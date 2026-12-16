@@ -10,7 +10,7 @@ type Props = {
 
 export function TransferList({ transfers, manager = false, busyId = null, onDecide }: Props) {
   if (transfers.length === 0) {
-    return <p className="tom-tilstand">Ingen overf�rselsanmodninger.</p>
+    return <p className="tom-tilstand">Ingen overførselsanmodninger.</p>
   }
 
   return (
@@ -28,7 +28,7 @@ export function TransferList({ transfers, manager = false, busyId = null, onDeci
           <dl className="anmodnings-detaljer">
             <div><dt>Frist</dt><dd>{formatDate(t.deadlineDate)}</dd></div>
             <div><dt>Nyt forbrugsstart</dt><dd>{formatDate(t.targetUsageStart)}</dd></div>
-            <div><dt>Udl�b</dt><dd>{formatDate(t.targetExpiryDate)}</dd></div>
+            <div><dt>Udløb</dt><dd>{formatDate(t.targetExpiryDate)}</dd></div>
           </dl>
 
           <p className="anmodnings-note"><strong>Skriftlig aftale:</strong> {t.writtenAgreement ? 'Ja' : 'Nej'}</p>
