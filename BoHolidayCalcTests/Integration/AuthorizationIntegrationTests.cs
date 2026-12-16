@@ -111,6 +111,67 @@ public sealed class AuthorizationIntegrationTests : IClassFixture<AuthorizationI
         Assert.NotNull(ex);
     }
 
+    [Fact]
+    public async Task Owner_CanCreateUser_AndCreatedUserCanLogin_ButEmployeeCannotCreate()
+    {
+        using var client = _factory.CreateClient();
+        var (ownerToken, _) = await LoginAsync(client, "owner@businessesbjerg.com", "ChangeMe123!");
+        var (employeeToken, _) = await LoginAsync(client, "employee@businessesbjerg.com", "ChangeMe123!");
+
+        var email = $"new-user-{Guid.NewGuid():N}@businessesbjerg.com";
+        var createBody = new
+        {
+            email,
+            displayName = "Test Bruger",
+            password = "ChangeMe123!",
+            role = "Employee",
+            employeeId = (Guid?)null
+        };
+
+        var asEmployee = await PostJsonAsync(client, "/users", employeeToken, createBody);
+        Assert.Equal(HttpStatusCode.Forbidden, asEmployee.StatusCode);
+
+        var asOwner = await PostJsonAsync(client, "/users", ownerToken, createBody);
+        Assert.Equal(HttpStatusCode.Created, asOwner.StatusCode);
+
+        var created = await asOwner.Content.ReadFromJsonAsync<UserDto>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(email, created!.Email);
+        Assert.Equal("Employee", created.Role);
+
+        var (token, role) = await LoginAsync(client, email, "ChangeMe123!");
+        Assert.False(string.IsNullOrWhiteSpace(token));
+        Assert.Equal("Employee", role);
+    }
+
+    [Fact]
+    public async Task Owner_CreateUser_RejectsDuplicateEmail_AndInvalidRole()
+    {
+        using var client = _factory.CreateClient();
+        var (ownerToken, _) = await LoginAsync(client, "owner@businessesbjerg.com", "ChangeMe123!");
+
+        var duplicate = await PostJsonAsync(client, "/users", ownerToken, new
+        {
+            email = "employee@businessesbjerg.com",
+            displayName = "Dup",
+            password = "ChangeMe123!",
+            role = "Employee",
+            employeeId = (Guid?)null
+        });
+
+        var invalidRole = await PostJsonAsync(client, "/users", ownerToken, new
+        {
+            email = $"bad-role-{Guid.NewGuid():N}@businessesbjerg.com",
+            displayName = "Bad Role",
+            password = "ChangeMe123!",
+            role = "Manager",
+            employeeId = (Guid?)null
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRole.StatusCode);
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
 
     private static async Task<(string token, string role)> LoginAsync(HttpClient client, string email, string password)

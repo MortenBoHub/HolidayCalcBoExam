@@ -125,10 +125,7 @@ app.Use(async (context, next) =>
     }
 });
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.MapOpenApi();
 
 app.UseCors("Client");
 app.UseAuthentication();

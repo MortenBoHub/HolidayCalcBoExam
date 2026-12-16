@@ -31,6 +31,14 @@ export interface UserDto {
   employeeId: string | null
 }
 
+export interface CreateUserRequest {
+  email: string
+  displayName: string
+  password: string
+  role: string
+  employeeId: string | null
+}
+
 export interface LotDto {
   id: string
   account: HolidayAccount
