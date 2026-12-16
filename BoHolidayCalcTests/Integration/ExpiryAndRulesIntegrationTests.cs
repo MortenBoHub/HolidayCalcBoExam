@@ -66,7 +66,7 @@ public sealed class ExpiryAndRulesIntegrationTests
 
         // Idempotent: second read/admin trigger does not create duplicate expiry entries.
         var countBefore = expiryEntries.Count;
-        var adminResult = await afterService.ExpireDueLotsAsync(null, owner.Id);
+        var adminResult = await afterService.ExpireDueLotsAsync(employee.Id, owner.Id);
         var ledgerAfterSecond = await afterService.GetLedgerAsync(employee.Id);
         var expiryAfterSecond = ledgerAfterSecond.Count(e => e.EntryType == LedgerEntryTypes.Expiry);
         Assert.Equal(countBefore, expiryAfterSecond);
