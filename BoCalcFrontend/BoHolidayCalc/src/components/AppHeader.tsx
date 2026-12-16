@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { ROLE_EMPLOYEE } from '../auth/roles'
+import { ROLE_EMPLOYEE, ROLE_OWNER } from '../auth/roles'
 import { roleLabel } from '../utils/format'
 
 export function AppHeader() {
   const { user, logout } = useAuth()
   const manager = user?.role !== ROLE_EMPLOYEE
+  const owner = user?.role === ROLE_OWNER
 
   return (
     <header className="topbar">
@@ -42,6 +43,16 @@ export function AppHeader() {
             }
           >
             Indbakke
+          </NavLink>
+        )}
+        {owner && (
+          <NavLink
+            to="/admin/brugere"
+            className={({ isActive }) =>
+              isActive ? 'topnav-link topnav-link-aktiv' : 'topnav-link'
+            }
+          >
+            Brugere
           </NavLink>
         )}
         <span className="topnav-rolle">{roleLabel(user?.role ?? '')}</span>

@@ -12,6 +12,7 @@ import type {
   BalanceDto,
   CalendarDto,
   CalendarMode,
+  CreateUserRequest,
   DepartmentDto,
   EmployeeDto,
   HolidayRequestDto,
@@ -103,6 +104,8 @@ async function call<T>(
 export const holidayCalcApi = {
   login: (data: LoginRequest) => call<LoginResponse>(api.auth.login(data)),
   me: () => call<UserDto>(api.auth.getCurrentUser()),
+  users: () => call<UserDto[]>(api.instance.get('/users')),
+  createUser: (data: CreateUserRequest) => call<UserDto>(api.instance.post('/users', data)),
   departments: () => call<DepartmentDto[]>(api.departments.getDepartments()),
   employees: () => call<EmployeeDto[]>(api.employees.getEmployees()),
   employee: (id: string) => call<EmployeeDto>(api.employees.getEmployee(id)),
