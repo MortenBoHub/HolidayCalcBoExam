@@ -79,4 +79,5 @@ public interface IHolidayLedgerRepository
         CancellationToken ct = default);
 
     Task ApplyScheduleConversionAsync(ScheduleConversionBatch batch, CancellationToken ct = default);
+    Task ApplyLotAdjustmentAsync(Guid lotId, int expectedVersion, decimal newRemainingHours, LedgerEntryEntity entry, CancellationToken ct = default);
 }
